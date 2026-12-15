@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Testes de regressão — SIG-CACS FUNDEB IA</title>
+  <style>
+    body { margin: 0; padding: 20px; font: 14px/1.5 Arial, sans-serif; color: #172033; }
+    h1 { font-size: 20px; }
+    #results { padding: 0; list-style: none; }
+    #results li { margin: 6px 0; padding: 8px 10px; border-radius: 6px; background: #f1f5f9; }
+    #results .pass { color: #065f46; background: #ecfdf5; }
+    #results .fail { color: #991b1b; background: #fef2f2; }
+    iframe { display: block; width: 390px; height: 844px; max-width: 100%; margin-top: 16px; border: 1px solid #94a3b8; }
+  </style>
+</head>
+<body>
+  <h1>Testes de regressão do SIG-CACS FUNDEB IA</h1>
+  <p id="summary" role="status">Carregando o aplicativo em uma viewport móvel…</p>
+  <ul id="results"></ul>
+  <iframe id="app-under-test" title="Aplicativo sob teste" src="./index.html?test-run=1"></iframe>
+  <script>
+    const frame = document.getElementById('app-under-test');
+    const results = document.getElementById('results');
+    const summary = document.getElementById('summary');
+    let hasRun = false;
+
+    function record(name, passed, details = '') {
+      const item = document.createElement('li');
+      item.className = passed ? 'pass' : 'fail';
+      item.textContent = `${passed ? 'PASS' : 'FAIL'} — ${name}${details ? ': ' + details : ''}`;
+      results.appendChild(item);
+      if (!passed) throw new Error(name);
+    }
+
+    frame.addEventListener('load', async () => {
+      if (hasRun) return;
+      hasRun = true;
+      const app = frame.contentWindow;
+      const doc = app.document;
+      const storageKey = 'sig_cacs_fundeb_russas_real_2026_v8';
+      const originalState = localStorage.getItem(storageKey);
+
+      try {
+        record('Aplicativo inicializado', typeof app.renderAll === 'function' && typeof app.openAppAIAssistant === 'function');
+
+        const validProposal = app.parseAppAIProposal('{"margins":{"top":18},"orientation":"portrait"}');
+        record('Proposta permitida', validProposal.margins.top === 18 && validProposal.orientation === 'portrait');
+        let rejectsUnsafeProposal = false;
+        try { app.parseAppAIProposal('{"code":"not allowed"}'); } catch { rejectsUnsafeProposal = true; }
+        record('Proposta fora da lista é rejeitada', rejectsUnsafeProposal);
+        let rejectsOutOfRangeMargin = false;
+        try { app.parseAppAIProposal('{"margins":{"top":51}}'); } catch { rejectsOutOfRangeMargin = true; }
+        record('Margem fora do limite é rejeitada', rejectsOutOfRangeMargin);
+
+        const returnFocus = doc.querySelector('.topbar-quick-action');
+        returnFocus.focus();
+        app.openAppAIAssistant();
+        const assistant = doc.getElementById('app-ai-assistant-modal');
+        const assistantOpened = assistant.classList.contains('open') && assistant.getAttribute('aria-hidden') === 'false';
+        const assistantBox = assistant.querySelector('.modal-box');
+        const assistantRect = assistantBox.getBoundingClientRect();
+        record('Modal abre dentro da viewport móvel', assistantOpened && assistantRect.top >= 0 && assistantRect.bottom <= app.innerHeight + 1);
+        record('Modal possui semântica de diálogo', assistantBox.getAttribute('role') === 'dialog' && assistantBox.getAttribute('aria-modal') === 'true');
+        doc.getElementById('app-ai-request').dispatchEvent(new app.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        record('Escape fecha o modal e restaura o foco', !assistant.classList.contains('open') && assistant.getAttribute('aria-hidden') === 'true' && doc.activeElement === returnFocus);
+
+        const quickActions = Array.from(doc.querySelectorAll('.topbar-quick-action'));
+        record('Atalhos superiores têm nomes acessíveis', quickActions.length >= 2 && quickActions.every(button => button.getAttribute('aria-label') && button.title));
+        record('Área do corpo do modal permite rolagem interna', getComputedStyle(assistant.querySelector('.modal-body')).overflowY === 'auto');
+
+        app.switchTab('timbrado');
+        app.renderA4Preview();
+        const qrCard = doc.querySelector('.a4-qr-card');
+        const qrBox = doc.getElementById('a4-qr-box');
+        const sheet = doc.getElementById('a4-print-area');
+        const qrRect = qrBox.getBoundingClientRect();
+        const cardRect = qrCard.getBoundingClientRect();
+        const sheetRect = sheet.getBoundingClientRect();
+        const qrContained = qrBox.children.length > 0 &&
+          qrRect.left >= cardRect.left && qrRect.right <= cardRect.right &&
+          cardRect.left >= sheetRect.left && cardRect.right <= sheetRect.right;
+        record('QR e legenda permanecem dentro da folha A4', qrContained);
+        record('Fundo do QR preserva contraste branco', getComputedStyle(qrCard).backgroundColor === 'rgb(255, 255, 255)');
+
+        const modal = doc.getElementById('api-modal');
+        app.openApiModal();
+        const modalRect = modal.querySelector('.modal-box').getBoundingClientRect();
+        record('Modal de configuração cabe na viewport', modalRect.top >= 0 && modalRect.bottom <= app.innerHeight + 1);
+        app.closeApiModal();
+
+        frame.style.width = '1024px';
+        frame.style.maxWidth = 'none';
+        await new Promise(resolve => app.requestAnimationFrame(() => app.requestAnimationFrame(resolve)));
+        app.renderA4Preview();
+        const desktopViewport = app.innerWidth >= 1000;
+        const actionBar = doc.querySelector('.topbar-actions');
+        const actionRect = actionBar.getBoundingClientRect();
+        const desktopQrCard = doc.querySelector('.a4-qr-card');
+        const desktopQrRect = desktopQrCard.getBoundingClientRect();
+        const desktopSheetRect = doc.getElementById('a4-print-area').getBoundingClientRect();
+        record('Layout adapta-se à viewport desktop', desktopViewport && actionRect.right <= app.innerWidth + 1);
+        record('QR permanece dentro da folha A4 no desktop', desktopQrRect.left >= desktopSheetRect.left && desktopQrRect.right <= desktopSheetRect.right);
+
+        const originalCreateObjectURL = app.URL.createObjectURL;
+        const originalRevokeObjectURL = app.URL.revokeObjectURL;
+        const originalAnchorClick = app.HTMLAnchorElement.prototype.click;
+        let standaloneBlob = null;
+        try {
+          app.URL.createObjectURL = blob => { standaloneBlob = blob; return 'blob:regression-test'; };
+          app.URL.revokeObjectURL = () => {};
+          app.HTMLAnchorElement.prototype.click = () => {};
+          await app.downloadStandaloneDesktopApp();
+          const standaloneHtml = await standaloneBlob.text();
+          const standaloneDoc = new DOMParser().parseFromString(standaloneHtml, 'text/html');
+          const localScriptReferences = ['data.js', 'app.js', 'ai.js', 'reports.js']
+            .some(modulePath => standaloneDoc.querySelector(`script[src="${modulePath}"]`));
+          record('Download offline incorpora CSS e JavaScript',
+            Boolean(standaloneDoc.querySelector('style')) &&
+            Boolean(standaloneDoc.querySelector('script:not([src])')) &&
+            !standaloneDoc.querySelector('link[rel="stylesheet"][href="styles.css"]') &&
+            !localScriptReferences);
+        } finally {
+          app.URL.createObjectURL = originalCreateObjectURL;
+          app.URL.revokeObjectURL = originalRevokeObjectURL;
+          app.HTMLAnchorElement.prototype.click = originalAnchorClick;
+        }
+        summary.textContent = 'Todos os testes de regressão passaram.';
+      } catch (error) {
+        summary.textContent = 'Falha nos testes: ' + error.message;
+      } finally {
+        if (originalState === null) localStorage.removeItem(storageKey);
+        else localStorage.setItem(storageKey, originalState);
+        frame.src = './index.html?test-cleanup=' + Date.now();
+      }
+    });
+  </script>
+</body>
+</html>

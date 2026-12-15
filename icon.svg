@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="36" fill="#0A2E63"/>
+  <path d="M96 18L164 44V98C164 140 135 170 96 182C57 170 28 140 28 98V44L96 18Z" fill="#1453A6" stroke="#FACC15" stroke-width="8"/>
+  <rect x="44" y="96" width="104" height="18" fill="#F97316"/>
+  <rect x="44" y="114" width="104" height="16" fill="#FACC15"/>
+  <text x="96" y="76" text-anchor="middle" fill="#FFFFFF" font-family="Arial" font-weight="900" font-size="24">FUNDEB</text>
+</svg>

@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIG-CACS FUNDEB IA — Russas / SEMED / CMER</title>
+  <!-- Fontes e Bibliotecas Auxiliares (com fallbacks locais integrados) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link id="pwa-manifest-link" rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 70'%3E%3Cpath d='M32 3L58 13V34C58 50.5 46.8 62.6 32 67C17.2 62.6 6 50.5 6 34V13L32 3Z' fill='%231453A6' stroke='%23FACC15' stroke-width='3'/%3E%3Cpath d='M11 36H53V43H11V36Z' fill='%23F97316'/%3E%3Cpath d='M11 43H53V49H11V43Z' fill='%23FACC15'/%3E%3C/svg%3E" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <!-- =================================================================== -->
+    <!-- SIDEBAR DE NAVEGAÇÃO PRINCIPAL                                      -->
+    <!-- =================================================================== -->
+    <aside id="app-sidebar" class="sidebar" aria-label="Navegação Principal">
+      <div class="sidebar-brand">
+        <!-- Brasão SVG Institucional Russas - CE -->
+        <svg width="42" height="46" viewBox="0 0 64 70" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="flex-shrink:0;">
+          <path d="M32 3L58 13V34C58 50.5 46.8 62.6 32 67C17.2 62.6 6 50.5 6 34V13L32 3Z" fill="#1453A6" stroke="#FACC15" stroke-width="3"/>
+          <path d="M32 8L53 16.5V34C53 47.6 43.8 57.8 32 61.6C20.2 57.8 11 47.6 11 34V16.5L32 8Z" fill="#0A2E63"/>
+          <path d="M11 36H53V43H11V36Z" fill="#F97316"/>
+          <path d="M11 43H53V49H11V43Z" fill="#FACC15"/>
+          <circle cx="32" cy="24" r="7" fill="#FACC15"/>
+          <text x="32" y="27" text-anchor="middle" fill="#0A2E63" font-size="8" font-weight="900">CE</text>
+        </svg>
+        <div>
+          <div class="sidebar-brand-title">SIG-CACS FUNDEB IA</div>
+          <div class="sidebar-brand-sub">RUSSAS • SEMED • CMER</div>
+        </div>
+      </div>
+
+      <div class="sidebar-section-label">Módulos de Auditoria</div>
+      <nav class="sidebar-nav">
+        <button id="nav-btn-dashboard" class="nav-item active" onclick="switchTab('dashboard')">
+          <span class="nav-item-left">
+            <span class="nav-item-icon"><i class="fa-solid fa-chart-line"></i></span>
+            <span>1. Painel Geral & IA</span>
+          </span>
+          <span class="nav-pill">2026</span>
+        </button>
+
+        <button id="nav-btn-contadoria" class="nav-item" onclick="switchTab('contadoria')">
+          <span class="nav-item-left">
+            <span class="nav-item-icon"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+            <span>2. Contadoria & SIOPE</span>
+          </span>
+          <span id="pill-cont-count" class="nav-pill">8</span>
+        </button>
+
+        <button id="nav-btn-atas" class="nav-item" onclick="switchTab('atas')">
+          <span class="nav-item-left">
+            <span class="nav-item-icon"><i class="fa-solid fa-file-signature"></i></span>
+            <span>3. Atas CACS-FUNDEB</span>
+          </span>
+          <span id="pill-atas-count" class="nav-pill">5</span>
+        </button>
+
+        <button id="nav-btn-cruzamento" class="nav-item" onclick="switchTab('cruzamento')">
+          <span class="nav-item-left">
+            <span class="nav-item-icon"><i class="fa-solid fa-code-compare"></i></span>
+            <span>4. Cruzamento & Erros</span>
+          </span>
+          <span id="pill-div-count" class="nav-pill">1</span>
+        </button>
+
+        <button id="nav-btn-pareceres" class="nav-item" onclick="switchTab('pareceres')">
+          <span class="nav-item-left">
+            <span class="nav-item-icon"><i class="fa-solid fa-gavel"></i></span>
+            <span>5. Pareceres IA</span>
+          </span>
+          <span class="nav-pill">8</span>
+        </button>
+
+        <button id="nav-btn-timbrado" class="nav-item" onclick="switchTab('timbrado')">
+          <span class="nav-item-left">
+            <span class="nav-item-icon"><i class="fa-solid fa-print"></i></span>
+            <span>6. Timbrado A4 & QR</span>
+          </span>
+          <span class="nav-pill">A4</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section-label">Ferramentas & Backup</div>
+      <div style="padding: 4px 12px; display: flex; flex-direction: column; gap: 6px;">
+        <button class="yellow-button" style="width:100%; justify-content:flex-start; padding:9px 13px;" onclick="openInstallPCModal()">
+          <i class="fa-solid fa-desktop"></i>
+          <span>Instalar no Computador</span>
+        </button>
+        <button class="ghost-light-button" style="width:100%; justify-content:flex-start;" onclick="openAppAIAssistant()">
+          <i class="fa-solid fa-wand-magic-sparkles" style="color:var(--semed-yellow);"></i>
+          <span>Ajustar aplicativo com IA</span>
+        </button>
+        <button class="ghost-light-button" style="width:100%; justify-content:flex-start;" onclick="openApiModal()">
+          <i class="fa-solid fa-robot" style="color:var(--semed-yellow);"></i>
+          <span id="sidebar-api-status">Motor IA: Ativo (Híbrido)</span>
+        </button>
+        <button class="ghost-light-button" style="width:100%; justify-content:flex-start;" onclick="openValidateModal()">
+          <i class="fa-solid fa-qrcode" style="color:var(--semed-yellow);"></i>
+          <span>Validar QR Code / Protocolo</span>
+        </button>
+        <button class="ghost-light-button" style="width:100%; justify-content:flex-start;" onclick="exportBackupJSON()">
+          <i class="fa-solid fa-download" style="color:#93C5FD;"></i>
+          <span>Exportar Backup JSON</span>
+        </button>
+        <label class="ghost-light-button" style="width:100%; justify-content:flex-start; cursor:pointer;">
+          <i class="fa-solid fa-upload" style="color:#93C5FD;"></i>
+          <span>Importar Backup JSON</span>
+          <input type="file" accept=".json" style="display:none;" onchange="importBackupJSON(event)" />
+        </label>
+        <button class="ghost-light-button" style="width:100%; justify-content:flex-start;" onclick="confirmResetDataset()">
+          <i class="fa-solid fa-rotate" style="color:#FDBA74;"></i>
+          <span>Restaurar Base Oficial</span>
+        </button>
+      </div>
+
+      <div class="sidebar-actions">
+        <div class="sidebar-admin-box">
+          <div style="font-size:10px; font-weight:800; color:var(--semed-yellow); text-transform:uppercase;">Administrador Signatário</div>
+          <div style="font-weight:800; color:#FFFFFF; margin-top:2px;">Antonio Janielle Nogueira Pinheiro</div>
+          <div style="color:#CBD5E1; font-size:10.5px;">Secretário do CMER • Russas - CE</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- ÁREA PRINCIPAL DE CONTEÚDO                                          -->
+    <!-- =================================================================== -->
+    <main class="main-content">
+      <!-- CABEÇALHO INSTITUCIONAL -->
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-title-group">
+            <button class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Abrir Menu">
+              <i class="fa-solid fa-bars"></i>
+            </button>
+            <div>
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                <h1 style="margin:0; font-size:17px; font-weight:900; letter-spacing:-0.2px;">
+                  PREFEITURA MUNICIPAL DE RUSSAS - CE • SEMED / CMER
+                </h1>
+                <span class="badge" style="background:var(--semed-yellow); color:var(--russas-navy);">
+                  LEI Nº 14.113/2020
+                </span>
+              </div>
+              <p style="margin:3px 0 0; font-size:12px; color:#DBEAFE;">
+                Câmara de Acompanhamento e Controle Social do FUNDEB (CACS-FUNDEB) • Exercício 2026
+              </p>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <button type="button" class="ghost-light-button topbar-quick-action" title="Abrir painel geral" aria-label="Ir para o painel geral" onclick="switchTab('dashboard')">
+              <i class="fa-solid fa-house" aria-hidden="true" style="color:var(--semed-yellow);"></i>
+              <span>Painel</span>
+            </button>
+            <button type="button" class="ghost-light-button topbar-quick-action" title="Abrir pareceres e relatórios" aria-label="Ir para pareceres e relatórios" onclick="switchTab('pareceres')">
+              <i class="fa-solid fa-file-lines" aria-hidden="true" style="color:var(--semed-yellow);"></i>
+              <span>Pareceres</span>
+            </button>
+            <button type="button" class="ghost-light-button" onclick="openInstallPCModal()">
+              <i class="fa-solid fa-download" aria-hidden="true" style="color:var(--semed-yellow);"></i>
+              <span>Instalar no PC</span>
+            </button>
+            <button type="button" class="yellow-button" title="Gerar balancete e relatórios com IA" aria-label="Gerar balancete e relatórios com IA" onclick="generateBalanceteAndReportsAI()">
+              <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+              <span>Gerar Balancete & Relatórios IA</span>
+            </button>
+            <button type="button" class="orange-button" title="Emitir dossiê A4 com QR Code" aria-label="Emitir dossiê A4 com QR Code" onclick="openOfficialReport('dossie_anexos')">
+              <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+              <span>Dossiê A4 + QR Code</span>
+            </button>
+          </div>
+        </div>
+        <div class="tricolor-bar"></div>
+      </header>
+
+      <!-- FAIXA DE RESUMO DA BASE OFICIAL CARREGADA -->
+      <div class="dashboard-card" style="padding:14px 18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; border-left:5px solid var(--semed-orange);">
+        <div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <strong id="base-official-summary" style="font-size:13.5px; color:var(--russas-blue-dark);">
+              Base Oficial Consolidada: dados cadastrados até a última competência
+            </strong>
+            <span class="badge badge-info">SIOPE 4º Bimestre: Nº 452189-3</span>
+            <span class="badge badge-warn">1 Ressalva de Ata (Abril/2026)</span>
+          </div>
+          <p style="margin:3px 0 0; font-size:12px; color:var(--text-muted);">
+            Presidenta: <strong>Francisca Celma Rodrigues Pereira</strong> • Contador: <strong>Francisco Hélio Barbosa da Silva</strong> • Secretário CMER: <strong>Antonio Janielle Nogueira Pinheiro</strong>
+          </p>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button class="secondary-button" onclick="switchTab('contadoria')">
+            <i class="fa-solid fa-paperclip" style="color:var(--russas-blue);"></i>
+            <span>Ver 8 PDFs & SIOPE</span>
+          </button>
+          <button class="secondary-button" onclick="switchTab('atas')">
+            <i class="fa-solid fa-file-signature" style="color:var(--semed-orange);"></i>
+            <span>Ver Atas Jan–Ago</span>
+          </button>
+          <button class="primary-button" onclick="switchTab('cruzamento')">
+            <i class="fa-solid fa-magnifying-glass-chart"></i>
+            <span>Auditar Divergências</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- ABA 1: PAINEL GERAL & VARREDURA IA                                -->
+      <!-- ================================================================= -->
+      <section id="tab-dashboard" class="tab-section active">
+        <!-- 4 CARDS DE KPIs -->
+        <div class="dashboard-grid">
+          <div class="kpi-card kpi-blue">
+            <div class="kpi-label">
+              <span id="kpi-receita-period">Receita Total FUNDEB (acumulada)</span>
+              <i class="fa-solid fa-sack-dollar" style="color:var(--russas-blue); font-size:15px;"></i>
+            </div>
+            <div id="kpi-receita-total" class="kpi-value">R$ 0,00</div>
+            <div id="kpi-receita-sub" class="kpi-sub">Ordinárias + VAAT + VAAF + Rendimentos</div>
+          </div>
+
+          <div class="kpi-card kpi-orange">
+            <div class="kpi-label">
+              <span>Aplicação 70% Magistério</span>
+              <i class="fa-solid fa-chalkboard-user" style="color:var(--semed-orange); font-size:15px;"></i>
+            </div>
+            <div id="kpi-70-total" class="kpi-value">R$ 0,00</div>
+            <div id="kpi-70-sub" class="kpi-sub">SIOPE 4º Bimestre: 65,33% (Meta anual ≥ 70%)</div>
+          </div>
+
+          <div class="kpi-card kpi-yellow">
+            <div class="kpi-label">
+              <span>Aplicação 30% Outras Ações MDE</span>
+              <i class="fa-solid fa-school" style="color:var(--semed-yellow-dark); font-size:15px;"></i>
+            </div>
+            <div id="kpi-30-total" class="kpi-value">R$ 0,00</div>
+            <div id="kpi-30-sub" class="kpi-sub">Manutenção, transporte, equipamentos e obras</div>
+          </div>
+
+          <div class="kpi-card kpi-navy">
+            <div class="kpi-label">
+              <span id="kpi-saldo-period">Saldo em Conta</span>
+              <i class="fa-solid fa-building-columns" style="color:var(--russas-blue-dark); font-size:15px;"></i>
+            </div>
+            <div id="kpi-saldo-atual" class="kpi-value">R$ 0,00</div>
+            <div id="kpi-saldo-sub" class="kpi-sub">Conciliado com extrato Banco do Brasil</div>
+          </div>
+        </div>
+
+        <!-- GRÁFICOS ESTATÍSTICOS REAIS (COM EIXOS, LEGENDAS E VALORES) -->
+        <div class="grid-2">
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-chart-column" style="color:var(--russas-blue);"></i>
+                  <span id="chart-monthly-period">Execução Financeira Mensal</span>
+                </h2>
+                <p class="section-subtitle">Receitas Totais × Despesas Executadas × Saldo Acumulado (em R$ Milhões)</p>
+              </div>
+              <span class="badge badge-info">Fonte: Contadoria Russas</span>
+            </div>
+            <div id="chart-monthly-container" class="chart-box"></div>
+            <div class="chart-legend">
+              <span><i class="legend-dot" style="background:#1453A6;"></i>Receita Total</span>
+              <span><i class="legend-dot" style="background:#F97316;"></i>Despesa Total</span>
+              <span><i class="legend-dot" style="background:#EAB308;"></i>Saldo Acumulado</span>
+            </div>
+          </div>
+
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-chart-pie" style="color:var(--semed-orange);"></i>
+                  Indicadores Constitucionais SIOPE (4º Bimestre / Ago 2026)
+                </h2>
+                <p class="section-subtitle">Percentual Apurado vs. Mínimo Constitucional Exigido (Recibo Nº 452189-3)</p>
+              </div>
+              <span class="badge badge-orange">FNDE / SIOPE</span>
+            </div>
+            <div id="chart-siope-container" class="chart-box"></div>
+            <div class="chart-legend">
+              <span><i class="legend-dot" style="background:#0F9D58;"></i>Meta Cumprida (Sim)</span>
+              <span><i class="legend-dot" style="background:#F97316;"></i>Em Execução Anual (Não)</span>
+              <span><i class="legend-dot" style="background:#0A2E63;"></i>Mínimo Exigido (%)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAINEL DE CONFORMIDADE LEGAL + RADAR DE VARREDURA IA -->
+        <div class="grid-2">
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-scale-balanced" style="color:var(--russas-blue);"></i>
+                  Monitoramento das Subvinculações (Lei nº 14.113/2020)
+                </h2>
+                <p class="section-subtitle">Acompanhamento acumulado até Agosto/2026 (4º Bimestre SIOPE)</p>
+              </div>
+            </div>
+            <div id="legal-bars-container" style="display:flex; flex-direction:column; gap:14px;"></div>
+          </div>
+
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-magnifying-glass-location" style="color:var(--semed-orange);"></i>
+                  Radar Legal & Consultor Jurídico-Contábil IA
+                </h2>
+                <p class="section-subtitle">Pesquisa fundamentada na Lei nº 14.113/2020 e nos dados oficiais de Russas - CE</p>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
+              <a href="https://www.fnde.gov.br/siope/" target="_blank" rel="noopener" class="badge badge-info" style="text-decoration:none; padding:5px 10px;">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Portal SIOPE / FNDE
+              </a>
+              <a href="https://demonstrativos.apps.bb.com.br/arrecadacao-federal" target="_blank" rel="noopener" class="badge badge-info" style="text-decoration:none; padding:5px 10px;">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> DAF Banco do Brasil
+              </a>
+              <a href="https://www.gov.br/fnde/pt-br/acesso-a-informacao/acoes-e-programas/financiamento/fundeb" target="_blank" rel="noopener" class="badge badge-info" style="text-decoration:none; padding:5px 10px;">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Novo FUNDEB (MEC/FNDE)
+              </a>
+              <a href="https://www.tce.ce.gov.br/" target="_blank" rel="noopener" class="badge badge-info" style="text-decoration:none; padding:5px 10px;">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> TCE Ceará
+              </a>
+            </div>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label" for="ai-radar-query">Consulta ao Auditor IA do CACS-FUNDEB:</label>
+              <div style="display:flex; gap:8px;">
+                <input type="text" id="ai-radar-query" class="form-control" placeholder="Ex.: Analise o saldo acumulado e o percentual de 70% até Agosto/2026..." value="Analise o cumprimento dos 70%, VAAT Educação Infantil, VAAT Capital e o saldo acumulado de Russas até Agosto/2026." />
+                <button class="orange-button" onclick="runLegalRadarAI()">
+                  <i class="fa-solid fa-paper-plane"></i>
+                  <span>Consultar IA</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="ai-radar-output" style="background:#F8FAFC; border:1px solid var(--border-light); border-radius:10px; padding:12px; font-size:12px; line-height:1.55; max-height:220px; overflow-y:auto;">
+              <strong>Diagnóstico Automático Inicial (Jan–Ago/2026):</strong><br/>
+              1. <strong>Receita Total Acumulada:</strong> R$ 113.526.540,62 (sendo R$ 49.581.043,96 de transferências FUNDEB, R$ 36.302.404,51 de Complemento VAAT, R$ 26.132.781,68 de Complemento VAAF, R$ 80.779,78 de Outras Receitas/ETI e R$ 1.229.525,76 de rendimentos bancários).<br/>
+              2. <strong>SIOPE 4º Bimestre (Recibo Nº 452189-3):</strong> Educação Infantil VAAT já atinge <strong>55,79%</strong> (cumprindo o mínimo de 50,66%) e Fomento ETI atinge <strong>4,51%</strong> (cumprindo o mínimo de 4,00%). Magistério 70% está em <strong>65,33%</strong> em trajetória regular para fechamento ≥ 70% no 6º bimestre.<br/>
+              3. <strong>Inconsistência Documental Detectada:</strong> A Ata de Abril/2026 registrou despesas de R$ 10.831.981,44 em vez de R$ 16.831.981,44 (diferença de R$ 6.000.000,00 — erro de transcrição, pois o saldo final de R$ 19.446.798,34 confere).
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- ABA 2: CONTADORIA (DEMONSTRATIVOS + 8 PDFs + SIOPE)               -->
+      <!-- ================================================================= -->
+      <section id="tab-contadoria" class="tab-section">
+        <!-- REPOSITÓRIO DOS 8 PDFs OFICIAIS DA CONTADORIA -->
+        <div id="anexos-oficiais-panel" class="dashboard-card" style="border-top:4px solid var(--russas-blue);">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">
+                <i class="fa-solid fa-file-pdf" style="color:var(--semed-orange);"></i>
+                Prestações de Contas Oficiais Anexadas (Janeiro a Agosto de 2026)
+              </h2>
+              <p class="section-subtitle">Demonstrativos Contábeis + DAF Banco do Brasil conciliados mês a mês</p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button class="orange-button" onclick="generateBalanceteAndReportsAI()">
+                <i class="fa-solid fa-calculator"></i>
+                <span>Gerar Balancete Consolidado IA</span>
+              </button>
+              <button class="primary-button" onclick="openOfficialReport('dossie_anexos')">
+                <i class="fa-solid fa-qrcode"></i>
+                <span>Emitir Dossiê A4 + QR Code</span>
+              </button>
+            </div>
+          </div>
+          <div id="anexos-oficiais-grid" class="grid-3"></div>
+        </div>
+
+        <!-- PAINEL DOS 4 RECIBOS SIOPE / FNDE (1º AO 4º BIMESTRE) -->
+        <div id="siope-anexos-panel" class="dashboard-card" style="border-top:4px solid var(--semed-yellow);">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">
+                <i class="fa-solid fa-landmark" style="color:var(--russas-blue-dark);"></i>
+                Recibos de Transmissão SIOPE / FNDE Anexados (1º ao 4º Bimestre / Até Agosto 2026)
+              </h2>
+              <p class="section-subtitle">Município 231180 Russas - CE • CNPJ 29.935.620/0001-02</p>
+            </div>
+            <button class="secondary-button" onclick="openOfficialReport('siope_evolucao')">
+              <i class="fa-solid fa-file-lines" style="color:var(--russas-blue);"></i>
+              <span>Relatório Evolutivo SIOPE (A4)</span>
+            </button>
+          </div>
+          <div id="siope-anexos-grid" class="grid-2"></div>
+        </div>
+
+        <!-- EXTRATOR IA + FORMULÁRIO DOS 11 INDICADORES DA CONTADORIA -->
+        <div class="grid-2">
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-robot" style="color:var(--semed-orange);"></i>
+                  Extrator IA de Demonstrativos da Contadoria
+                </h2>
+                <p class="section-subtitle">Faça upload de arquivo (.pdf, .csv, .txt, .json) ou cole o texto do balancete</p>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <label class="secondary-button" style="cursor:pointer; border-color:var(--russas-blue); background:var(--russas-blue-soft);">
+                <i class="fa-solid fa-file-arrow-up" style="color:var(--russas-blue);"></i>
+                <span>Upload Prestação de Contas (.pdf, .docx, .xlsx, .xls, .csv, .txt, .json, imagem)</span>
+                <input type="file" id="cont-file-input" accept=".pdf,.doc,.docx,.xlsx,.xls,.csv,.txt,.json,image/*" style="display:none;" onchange="handleFileUploadExtract(event, 'contadoria')" />
+              </label>
+              <button type="button" class="orange-button" onclick="extractDataWithAI('contadoria', true)">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Extrair e Preencher 11 Campos com IA</span>
+              </button>
+            </div>
+
+            <!-- Status em tempo real do Upload & Extração IA (Contadoria) -->
+            <div id="cont-extract-status" style="margin-bottom:10px; padding:9px 12px; border-radius:9px; background:#EFF6FF; border:1px solid #BFDBFE; font-size:11.5px; color:var(--russas-blue-dark); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+              <span><i class="fa-solid fa-circle-info" style="color:var(--russas-blue);"></i> Suba a Prestação de Contas (PDF/arquivo) para a IA ler e preencher automaticamente os <strong>11 Indicadores</strong> ao lado.</span>
+              <label style="display:inline-flex; align-items:center; gap:5px; font-weight:700; cursor:pointer;">
+                <input type="checkbox" id="cont-auto-sync" checked />
+                <span>Atualizar aplicativo com os dados extraídos</span>
+              </label>
+            </div>
+
+            <!-- Painel Rápido de Status: Setembro, Outubro, Novembro e Dezembro (Contadoria) -->
+            <div id="cont-q4-pills" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+
+            <textarea id="cont-raw-text" class="form-control" rows="6" placeholder="Suba o PDF da Prestação de Contas acima ou cole aqui o texto do Relatório do FUNDEB para leitura automática com IA e preenchimento dos 11 indicadores..."></textarea>
+
+            <div id="balancete-ia-box" style="margin-top:14px; background:#F8FAFC; border:1px solid var(--border-light); border-radius:10px; padding:12px;">
+              <div style="font-size:11.5px; font-weight:800; color:var(--russas-blue-dark); margin-bottom:6px;">
+                <i class="fa-solid fa-table-list" style="color:var(--semed-orange);"></i> Balancete Consolidado Gerado por IA (Exercício 2026):
+              </div>
+              <pre id="balancete-ia-preview" style="white-space:pre-wrap; font-family:inherit; font-size:11.5px; margin:0; max-height:220px; overflow-y:auto; color:var(--text-main);"></pre>
+            </div>
+          </div>
+
+          <div id="cont-form-card" class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-pen-to-square" style="color:var(--russas-blue);"></i>
+                  Cadastro / Edição dos 11 Indicadores (Contadoria)
+                </h2>
+                <p class="section-subtitle">Selecione a competência ou faça upload do PDF para preenchimento automático via IA</p>
+              </div>
+              <label class="orange-button" style="cursor:pointer; padding:8px 12px; font-size:11.5px;">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <span>Anexar PDF & Preencher IA</span>
+                <input type="file" accept=".pdf,.csv,.txt,.json,image/*" style="display:none;" onchange="handleFileUploadExtract(event, 'contadoria')" />
+              </label>
+            </div>
+
+            <div id="cont-ai-fill-banner" style="display:none; margin-bottom:12px; padding:10px 12px; border-radius:9px; background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46; font-size:12px;"></div>
+
+            <form onsubmit="saveContadoriaEntry(event)">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="cont-mes">Competência (Mês/2026)</label>
+                  <select id="cont-mes" class="form-control" onchange="loadContadoriaIntoForm(this.value)"></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-receita-fundeb">1. Receita do FUNDEB (R$)</label>
+                  <input type="number" step="0.01" id="cont-receita-fundeb" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-vaat">2. Complemento VAAT (R$)</label>
+                  <input type="number" step="0.01" id="cont-vaat" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-vaaf">3. Complemento VAAF (R$)</label>
+                  <input type="number" step="0.01" id="cont-vaaf" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-vaar">4. Complemento VAAR (R$)</label>
+                  <input type="number" step="0.01" id="cont-vaar" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-outras">5. Outras Receitas (R$)</label>
+                  <input type="number" step="0.01" id="cont-outras" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-aplicacoes">6. Aplicações ¹ / Rendimentos (R$)</label>
+                  <input type="number" step="0.01" id="cont-aplicacoes" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-saldo-mes">7. Saldo do Mês (R$)</label>
+                  <input type="number" step="0.01" id="cont-saldo-mes" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-despesas-mes">8. Despesas do Mês (R$)</label>
+                  <input type="number" step="0.01" id="cont-despesas-mes" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-saldo-acumulado">9. Saldo até o Mês Vigente (R$)</label>
+                  <input type="number" step="0.01" id="cont-saldo-acumulado" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-30">10. Aplicação dos 30% MDE (R$)</label>
+                  <input type="number" step="0.01" id="cont-30" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cont-70">11. Aplicação dos 70% Magistério (R$)</label>
+                  <input type="number" step="0.01" id="cont-70" class="form-control" required />
+                </div>
+              </div>
+
+              <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:8px;">
+                <button type="submit" class="primary-button">
+                  <i class="fa-solid fa-floppy-disk"></i>
+                  <span>Salvar Demonstrativo da Contadoria</span>
+                </button>
+                <button type="button" class="secondary-button" onclick="openOfficialReport('contadoria')">
+                  <i class="fa-solid fa-print"></i>
+                  <span>Imprimir Relatório da Contadoria</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- TABELA CONSOLIDADA DA CONTADORIA -->
+        <div class="dashboard-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">
+                <i class="fa-solid fa-table" style="color:var(--russas-blue);"></i>
+                Quadro Consolidado dos Demonstrativos da Contadoria (Exercício 2026)
+              </h2>
+              <p class="section-subtitle">Todos os 11 indicadores mensais extraídos das prestações de contas oficiais</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mês</th>
+                  <th class="text-right">Rec. FUNDEB</th>
+                  <th class="text-right">VAAT</th>
+                  <th class="text-right">VAAF</th>
+                  <th class="text-right">VAAR / Outras</th>
+                  <th class="text-right">Aplicações ¹</th>
+                  <th class="text-right">Despesas Mês</th>
+                  <th class="text-right">Aplic. 30%</th>
+                  <th class="text-right">Aplic. 70%</th>
+                  <th class="text-right">Saldo Acumulado</th>
+                  <th class="text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="contadoria-table-body"></tbody>
+              <tfoot id="contadoria-table-foot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- ABA 3: ATAS DE PRESTAÇÃO DE CONTAS (JAN–AGO/2026)                 -->
+      <!-- ================================================================= -->
+      <section id="tab-atas" class="tab-section">
+        <!-- REPOSITÓRIO DAS ATAS OFICIAIS DO CACS-FUNDEB -->
+        <div id="atas-anexos-panel" class="dashboard-card" style="border-top:4px solid var(--semed-orange);">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">
+                <i class="fa-solid fa-file-signature" style="color:var(--semed-orange);"></i>
+                Atas Oficiais das Reuniões Ordinárias do CACS-FUNDEB (Janeiro a Agosto de 2026)
+              </h2>
+              <p class="section-subtitle">Câmara do FUNDEB • Conselho Municipal de Educação de Russas - CMER (Rua Dr. José Ramalho, 1472)</p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <label class="secondary-button" style="cursor:pointer;">
+                <i class="fa-solid fa-file-circle-plus" style="color:var(--russas-blue);"></i>
+                <span>Anexar Ata (Ago–Dez/2026)</span>
+                <input type="file" accept=".pdf,.txt,.csv,.json" style="display:none;" onchange="handleNewAtaAttachment(event)" />
+              </label>
+              <button class="orange-button" onclick="openOfficialReport('dossie_atas')">
+                <i class="fa-solid fa-qrcode"></i>
+                <span>Emitir Dossiê das Atas (A4 + QR Code)</span>
+              </button>
+            </div>
+          </div>
+          <div id="atas-anexos-grid" class="grid-3"></div>
+        </div>
+
+        <!-- EXTRATOR IA DE ATAS + FORMULÁRIO PARALELO -->
+        <div class="grid-2">
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-robot" style="color:var(--russas-blue);"></i>
+                  Extrator IA de Atas de Prestação de Contas
+                </h2>
+                <p class="section-subtitle">Extraia os 11 indicadores e deliberações diretamente do texto ou PDF da Ata</p>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <label class="secondary-button" style="cursor:pointer;">
+                <i class="fa-solid fa-file-arrow-up" style="color:var(--semed-orange);"></i>
+                <span>Upload Arquivo da Ata (.pdf, .docx, .xlsx, .xls, .csv, .txt, .json, imagem)</span>
+                <input type="file" id="ata-file-input" accept=".pdf,.doc,.docx,.xlsx,.xls,.csv,.txt,.json,image/*" style="display:none;" onchange="handleFileUploadExtract(event, 'atas')" />
+              </label>
+              <button type="button" class="primary-button" onclick="extractDataWithAI('atas', true)">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Extrair 11 Campos da Ata com IA</span>
+              </button>
+            </div>
+
+            <!-- Status em tempo real do Upload & Extração IA (Atas) -->
+            <div id="ata-extract-status" style="margin-bottom:10px; padding:9px 12px; border-radius:9px; background:#FFFBEB; border:1px solid #FDE68A; font-size:11.5px; color:#78350F; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+              <span><i class="fa-solid fa-circle-info" style="color:var(--semed-orange);"></i> Pronto para receber Ata (PDF/texto) de <strong>Setembro, Outubro, Novembro e Dezembro</strong>.</span>
+              <label style="display:inline-flex; align-items:center; gap:5px; font-weight:700; cursor:pointer;">
+                <input type="checkbox" id="ata-auto-sync" checked />
+                <span>Atualizar aplicativo com os dados extraídos</span>
+              </label>
+            </div>
+
+            <!-- Painel Rápido de Status: Setembro, Outubro, Novembro e Dezembro (Atas) -->
+            <div id="ata-q4-pills" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+
+            <textarea id="ata-raw-text" class="form-control" rows="7" placeholder="Suba o PDF da Ata acima ou cole aqui a transcrição da Ata do CACS-FUNDEB (Setembro, Outubro, Novembro ou Dezembro) para extração automática dos 11 campos e confronto com a Contadoria..."></textarea>
+          </div>
+
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-clipboard-check" style="color:var(--semed-orange);"></i>
+                  Cadastro / Edição dos Dados Registrados em Ata
+                </h2>
+                <p class="section-subtitle">Os valores salvos aqui são cruzados automaticamente com a Contadoria</p>
+              </div>
+            </div>
+
+            <form onsubmit="saveAtaEntry(event)">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="form-label" for="ata-mes">Competência (Mês/2026)</label>
+                  <select id="ata-mes" class="form-control" onchange="loadAtaIntoForm(this.value)"></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-data-reuniao">Data / Hora da Reunião</label>
+                  <input type="text" id="ata-data-reuniao" class="form-control" placeholder="Ex.: 16/06/2026 às 14h" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-receita-fundeb">1. Receita FUNDEB (Ata)</label>
+                  <input type="number" step="0.01" id="ata-receita-fundeb" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-vaat">2. Complemento VAAT (Ata)</label>
+                  <input type="number" step="0.01" id="ata-vaat" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-vaaf">3. Complemento VAAF (Ata)</label>
+                  <input type="number" step="0.01" id="ata-vaaf" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-vaar">4. Complemento VAAR (Ata)</label>
+                  <input type="number" step="0.01" id="ata-vaar" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-outras">5. Outras Receitas (Ata)</label>
+                  <input type="number" step="0.01" id="ata-outras" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-aplicacoes">6. Aplicações ¹ (Ata)</label>
+                  <input type="number" step="0.01" id="ata-aplicacoes" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-saldo-mes">7. Saldo do Mês (Ata)</label>
+                  <input type="number" step="0.01" id="ata-saldo-mes" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-despesas-mes">8. Despesas do Mês (Ata)</label>
+                  <input type="number" step="0.01" id="ata-despesas-mes" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-saldo-acumulado">9. Saldo Acumulado (Ata)</label>
+                  <input type="number" step="0.01" id="ata-saldo-acumulado" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-30">10. Aplicação 30% (Ata)</label>
+                  <input type="number" step="0.01" id="ata-30" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-70">11. Aplicação 70% (Ata)</label>
+                  <input type="number" step="0.01" id="ata-70" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ata-deliberacao">Deliberação do Conselho</label>
+                  <input type="text" id="ata-deliberacao" class="form-control" />
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-top:10px;">
+                <label class="form-label" for="ata-observacoes">Observações e Encaminhamentos da Ata</label>
+                <input type="text" id="ata-observacoes" class="form-control" />
+              </div>
+
+              <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:8px;">
+                <button type="submit" class="orange-button">
+                  <i class="fa-solid fa-floppy-disk"></i>
+                  <span>Salvar Registro da Ata</span>
+                </button>
+                <button type="button" class="secondary-button" onclick="openOfficialReport('atas')">
+                  <i class="fa-solid fa-print"></i>
+                  <span>Imprimir Relatório das Atas</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- TABELA DAS ATAS REGISTRADAS -->
+        <div class="dashboard-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">
+                <i class="fa-solid fa-list-check" style="color:var(--semed-orange);"></i>
+                Quadro Consolidado dos Valores Deliberados em Ata (Exercício 2026)
+              </h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mês</th>
+                  <th>Reunião / Documento</th>
+                  <th class="text-right">Receitas Totais (Ata)</th>
+                  <th class="text-right">Despesas Mês (Ata)</th>
+                  <th class="text-right">Saldo Final (Ata)</th>
+                  <th>Deliberação / Status</th>
+                  <th class="text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="atas-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- ABA 4: CRUZAMENTO DE DADOS & INCONSISTÊNCIAS IA                   -->
+      <!-- ================================================================= -->
+      <section id="tab-cruzamento" class="tab-section">
+        <div class="dashboard-grid">
+          <div class="kpi-card kpi-blue">
+            <div class="kpi-label"><span>Meses Cruzados (Contab. × Ata)</span><i class="fa-solid fa-check-double"></i></div>
+            <div id="cruz-total-meses" class="kpi-value">8 Meses</div>
+            <div class="kpi-sub">Janeiro a Agosto de 2026</div>
+          </div>
+          <div class="kpi-card kpi-orange">
+            <div class="kpi-label"><span>Inconsistências Numéricas</span><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div id="cruz-total-div" class="kpi-value">1 Divergência</div>
+            <div class="kpi-sub">Abril/2026: R$ 6.000.000,00 (erro de digitação na Ata)</div>
+          </div>
+          <div class="kpi-card kpi-yellow">
+            <div class="kpi-label"><span>Pendências Documentais</span><i class="fa-solid fa-clock"></i></div>
+            <div id="cruz-pendencias" class="kpi-value">1 Ata Pendente</div>
+            <div class="kpi-sub">Agosto/2026 aguardando upload do PDF da Ata</div>
+          </div>
+        </div>
+
+        <div class="dashboard-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">
+                <i class="fa-solid fa-code-compare" style="color:var(--russas-blue);"></i>
+                Matriz Geral de Cruzamento: Contadoria × Atas do CACS-FUNDEB
+              </h2>
+              <p class="section-subtitle">Confronto automático de Receitas Totais, Despesas do Mês e Saldo Final</p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button class="orange-button" onclick="generateCrossAuditReportAI()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Gerar Relatório Cruzado com IA</span>
+              </button>
+              <button class="primary-button" onclick="openOfficialReport('cruzado')">
+                <i class="fa-solid fa-print"></i>
+                <span>Emitir Relatório Cruzado A4</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Competência</th>
+                  <th class="text-right">Despesas Contadoria</th>
+                  <th class="text-right">Despesas na Ata</th>
+                  <th class="text-right">Diferença (R$)</th>
+                  <th class="text-right">Saldo Contadoria</th>
+                  <th class="text-right">Saldo na Ata</th>
+                  <th class="text-center">Resultado Auditoria</th>
+                </tr>
+              </thead>
+              <tbody id="cruzamento-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-magnifying-glass" style="color:var(--semed-orange);"></i>
+                  Detalhamento dos 11 Indicadores por Competência
+                </h2>
+              </div>
+              <select id="cruzamento-mes-detalhe" class="form-control" style="width:auto;" onchange="renderDetailed11FieldsComparison()"></select>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Indicador Legal</th>
+                    <th class="text-right">Contadoria</th>
+                    <th class="text-right">Ata CACS</th>
+                    <th class="text-right">Diferença</th>
+                  </tr>
+                </thead>
+                <tbody id="cruzamento-11-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-file-shield" style="color:var(--russas-blue);"></i>
+                  Parecer Técnico de Auditoria Cruzada (IA)
+                </h2>
+              </div>
+            </div>
+            <textarea id="relatorio-cruzado-editor" class="form-control" rows="15" oninput="appState.relatorioCruzadoIA = this.value; saveState();"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- ABA 5: PARECERES MENSAIS & CONCLUSIVO ANUAL IA                    -->
+      <!-- ================================================================= -->
+      <section id="tab-pareceres" class="tab-section">
+        <div class="grid-2">
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-file-contract" style="color:var(--russas-blue);"></i>
+                  Parecer Técnico Mensal (Baseado na Ata e Cruzamento)
+                </h2>
+                <p class="section-subtitle">Geração automática por IA ou edição manual mês a mês</p>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <select id="parecer-mes-select" class="form-control" style="width:auto;" onchange="loadMonthlyParecerEditor()"></select>
+              <button class="orange-button" onclick="generateMonthlyParecerAI()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Gerar Parecer do Mês com IA</span>
+              </button>
+              <button class="primary-button" onclick="openOfficialReport('parecer_mensal')">
+                <i class="fa-solid fa-qrcode"></i>
+                <span>Abrir no Timbrado A4</span>
+              </button>
+            </div>
+
+            <textarea id="parecer-mensal-editor" class="form-control" rows="16" oninput="saveMonthlyParecerManual()"></textarea>
+          </div>
+
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-award" style="color:var(--semed-orange);"></i>
+                  Parecer Conclusivo Anual do CACS-FUNDEB (Exercício 2026)
+                </h2>
+                <p class="section-subtitle">Consolidação anual para encaminhamento ao TCE-CE, FNDE/SIOPE e Poder Executivo</p>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <button class="orange-button" onclick="generateAnnualParecerAI()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Gerar Parecer Conclusivo Anual IA</span>
+              </button>
+              <button class="primary-button" onclick="openOfficialReport('parecer_anual')">
+                <i class="fa-solid fa-qrcode"></i>
+                <span>Abrir Anual no Timbrado A4</span>
+              </button>
+            </div>
+
+            <textarea id="parecer-anual-editor" class="form-control" rows="16" oninput="appState.parecerAnual = this.value; saveState();"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- ABA 6: PAPEL TIMBRADO A4, ASSINATURA E QR CODE DE VALIDAÇÃO       -->
+      <!-- ================================================================= -->
+      <section id="tab-timbrado" class="tab-section">
+        <div class="dashboard-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">
+                <i class="fa-solid fa-stamp" style="color:var(--russas-blue);"></i>
+                Configuração Institucional, Papel Timbrado A4 e Assinatura Oficial
+              </h2>
+              <p class="section-subtitle">Todos os pareceres e relatórios são assinados pelo Administrador com QR Code de Validação</p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button class="orange-button" onclick="window.print()">
+                <i class="fa-solid fa-print"></i>
+                <span>Imprimir / Salvar PDF Oficial</span>
+              </button>
+              <button class="primary-button" onclick="exportCurrentReportDoc()">
+                <i class="fa-solid fa-file-word"></i>
+                <span>Baixar Arquivo .DOC</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-bottom:14px;">
+            <div class="form-group">
+              <label class="form-label" for="inst-municipio">Município / Ente</label>
+              <input type="text" id="inst-municipio" class="form-control" oninput="syncInstitutionInputs()" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="inst-secretaria">Secretaria / Órgão</label>
+              <input type="text" id="inst-secretaria" class="form-control" oninput="syncInstitutionInputs()" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="inst-conselho">Conselho / Câmara</label>
+              <input type="text" id="inst-conselho" class="form-control" oninput="syncInstitutionInputs()" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="inst-presidente">Presidenta do CACS-FUNDEB</label>
+              <input type="text" id="inst-presidente" class="form-control" oninput="syncInstitutionInputs()" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="inst-admin-nome">Administrador Signatário</label>
+              <input type="text" id="inst-admin-nome" class="form-control" oninput="syncInstitutionInputs()" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="inst-admin-cargo">Cargo do Administrador</label>
+              <input type="text" id="inst-admin-cargo" class="form-control" oninput="syncInstitutionInputs()" />
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding-top:12px; border-top:1px solid var(--border-light);">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <label class="secondary-button" style="cursor:pointer;">
+                <i class="fa-solid fa-image" style="color:var(--russas-blue);"></i>
+                <span>Upload Papel Timbrado / Brasão</span>
+                <input type="file" accept="image/*" style="display:none;" onchange="handleLetterheadUpload(event)" />
+              </label>
+              <select id="timbrado-mode-select" class="form-control" style="width:auto;" onchange="appState.instituicao.timbradoModo = this.value; saveState(); renderA4Preview();">
+                <option value="header">Modo: Cabeçalho Oficial</option>
+                <option value="watermark">Modo: Marca d'Água A4</option>
+              </select>
+              <select id="report-orientation-select" class="form-control" style="width:auto;" onchange="saveReportOrientation()">
+                <option value="auto">Orientação: Automática</option>
+                <option value="portrait">Orientação: Retrato</option>
+                <option value="landscape">Orientação: Paisagem</option>
+              </select>
+              <details style="position:relative; border:1px solid var(--border-light); border-radius:8px; padding:7px 10px; background:#fff;">
+                <summary style="cursor:pointer; font-size:11px; font-weight:800; color:var(--russas-blue-dark);">Margens de todos os PDFs</summary>
+                <div style="display:grid; grid-template-columns:repeat(2, minmax(85px, 1fr)); gap:8px; min-width:210px; padding-top:10px;">
+                  <label style="font-size:10px;">Superior (mm)<input id="pdf-margin-top" class="form-control" type="number" min="0" max="50" step="1" value="20" onchange="updateReportMargins()" /></label>
+                  <label style="font-size:10px;">Inferior (mm)<input id="pdf-margin-bottom" class="form-control" type="number" min="0" max="50" step="1" value="20" onchange="updateReportMargins()" /></label>
+                  <label style="font-size:10px;">Esquerda (mm)<input id="pdf-margin-left" class="form-control" type="number" min="0" max="50" step="1" value="15" onchange="updateReportMargins()" /></label>
+                  <label style="font-size:10px;">Direita (mm)<input id="pdf-margin-right" class="form-control" type="number" min="0" max="50" step="1" value="15" onchange="updateReportMargins()" /></label>
+                </div>
+              </details>
+              <label class="secondary-button" style="cursor:pointer;">
+                <i class="fa-solid fa-signature" style="color:var(--semed-orange);"></i>
+                <span>Upload Rubrica Digitalizada</span>
+                <input type="file" accept="image/*" style="display:none;" onchange="handleSignatureUpload(event)" />
+              </label>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <label class="form-label" for="report-doc-selector" style="margin:0;">Documento:</label>
+              <select id="report-doc-selector" class="form-control" style="width:auto; font-weight:700;" onchange="renderA4Preview()">
+                <option value="dossie_anexos">0A. Dossiê das Prestações de Contas + SIOPE (dados cadastrados)</option>
+                <option value="siope_evolucao">0B. Relatório Evolutivo SIOPE / FNDE (1º ao 4º Bimestre)</option>
+                <option value="balancete">0C. Balancete Consolidado da Contadoria (IA — mês mais recente)</option>
+                <option value="dossie_atas">0D. Dossiê das Atas Lavradas (Jan–Jul/2026) + Paridade</option>
+                <option value="contadoria">1. Relatório Individual dos Demonstrativos da Contadoria</option>
+                <option value="atas">2. Relatório Individual das Atas de Prestação de Contas</option>
+                <option value="cruzado">3. Relatório Cruzado de Auditoria e Inconsistências</option>
+                <option value="parecer_mensal">4. Parecer Mensal Selecionado (Baseado na Ata)</option>
+                <option value="parecer_anual">5. Parecer Conclusivo Anual (Exercício 2026)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- FOLHA A4 OFICIAL -->
+        <div class="a4-wrapper">
+          <div id="a4-print-area" class="a4-sheet"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAIS DO SISTEMA                                                     -->
+  <!-- ===================================================================== -->
+  <div id="app-ai-assistant-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="app-ai-assistant-title" tabindex="-1" style="max-width:680px;">
+      <div class="modal-header">
+        <strong id="app-ai-assistant-title"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--semed-yellow); margin-right:6px;"></i>Assistente de Ajustes do Aplicativo</strong>
+        <button type="button" class="modal-close-button" aria-label="Fechar janela" title="Fechar" onclick="closeAppAIAssistant()">&times;</button>
+      </div>
+      <div class="tricolor-bar"></div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <p style="margin:0;">Descreva o ajuste desejado. A IA pode alterar configurações de apresentação: <strong>margens, orientação e documento ativo</strong>. Ela não modifica o código nem os dados financeiros.</p>
+        <label class="form-label" for="app-ai-request">O que deseja ajustar?</label>
+        <textarea id="app-ai-request" class="form-control" rows="4" placeholder="Ex.: coloque o relatório cruzado em paisagem, com margens laterais de 12 mm e superior/inferior de 18 mm."></textarea>
+        <div id="app-ai-proposal" style="display:none; white-space:pre-wrap; background:#F8FAFC; border:1px solid var(--border-light); border-radius:8px; padding:10px; font-size:12px;"></div>
+        <div id="app-ai-status" role="status" style="font-size:12px; color:var(--text-muted);"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="secondary-button" onclick="closeAppAIAssistant()">Fechar</button>
+        <div style="display:flex; gap:8px;">
+          <button id="app-ai-apply-btn" class="orange-button" onclick="applyAppAIProposal()" disabled>Revisar e aplicar</button>
+          <button id="app-ai-analyze-btn" class="primary-button" onclick="analyzeAppAIRequest()">Analisar com IA</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal API Gemini -->
+  <div id="api-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="api-modal-title" tabindex="-1" style="max-width:520px;">
+      <div class="modal-header">
+        <strong id="api-modal-title"><i class="fa-solid fa-robot" style="color:var(--semed-yellow); margin-right:6px;"></i>Configuração dos Motores IA</strong>
+        <button type="button" class="modal-close-button" aria-label="Fechar janela" title="Fechar" onclick="closeApiModal()">&times;</button>
+      </div>
+      <div class="tricolor-bar"></div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <p style="margin:0;">Configure <strong>Gemini</strong>, <strong>GitHub Copilot/Models</strong> ou ambos. Os resultados podem ser conciliados em uma análise comparativa para cruzamentos, pareceres e diagnósticos.</p>
+        <div class="form-group">
+          <label class="form-label" for="ai-provider-select">Motor ativo</label>
+          <select id="ai-provider-select" class="form-control">
+            <option value="gemini">Gemini 3 Flash</option>
+            <option value="copilot">GitHub Copilot / Models</option>
+            <option value="dual">Duplo: Gemini + Copilot</option>
+            <option value="local">Motor analítico local</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="gemini-api-key-input">Chave da API Google Gemini</label>
+          <input type="password" id="gemini-api-key-input" class="form-control" placeholder="AIzaSy..." />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="copilot-api-key-input">Token GitHub / GitHub Models</label>
+          <input type="password" id="copilot-api-key-input" class="form-control" placeholder="github_pat_..." />
+        </div>
+        <div style="font-size:11px;color:#64748B;">As credenciais são mantidas apenas no navegador. Use apenas em ambiente confiável.</div>
+      </div>
+      <div class="modal-footer">
+        <button class="secondary-button" onclick="clearApiKeys()">Remover Credenciais</button>
+        <div style="display:flex; gap:8px;">
+          <button class="secondary-button" onclick="closeApiModal()">Cancelar</button>
+          <button class="primary-button" onclick="saveApiKey()">Salvar Configuração</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Validador de QR Code / Protocolo -->
+  <div id="validate-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="validate-modal-title" tabindex="-1" style="max-width:560px;">
+      <div class="modal-header">
+        <strong id="validate-modal-title"><i class="fa-solid fa-qrcode" style="color:var(--semed-yellow); margin-right:6px;"></i>Validador de Autenticidade — CMER / Russas - CE</strong>
+        <button type="button" class="modal-close-button" aria-label="Fechar janela" title="Fechar" onclick="closeValidateModal()">&times;</button>
+      </div>
+      <div class="tricolor-bar"></div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <p style="margin:0;">Informe o código de protocolo emitido no rodapé do documento ou cole o conteúdo lido pelo QR Code:</p>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="validate-code-input" class="form-control" placeholder="Ex.: CMER-RUSSAS-2026-..." />
+          <button class="primary-button" onclick="verifyProtocolCode()">Verificar</button>
+        </div>
+        <div id="validate-result-box" style="background:#F8FAFC; border:1px solid var(--border-light); border-radius:10px; padding:12px; font-size:12px;">
+          Aguardando consulta de protocolo oficial assinado por <strong>Antonio Janielle Nogueira Pinheiro (Secretário do CMER)</strong>.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span style="font-size:11px; color:var(--text-muted);">CACS-FUNDEB • Conselho Municipal de Educação de Russas</span>
+        <button class="secondary-button" onclick="closeValidateModal()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Espelho Oficial dos PDFs da Contadoria -->
+  <div id="pdf-dossier-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pdf-modal-title" tabindex="-1">
+      <div class="modal-header">
+        <div>
+          <strong id="pdf-modal-title">Espelho Oficial da Prestação de Contas</strong>
+          <div id="pdf-modal-subtitle" style="font-size:11px; color:#FDE68A;">Prefeitura Municipal de Russas - CE • SEMED / CMER</div>
+        </div>
+        <button type="button" class="modal-close-button" aria-label="Fechar janela" title="Fechar" onclick="closePdfDossierModal()">&times;</button>
+      </div>
+      <div class="tricolor-bar"></div>
+      <div id="pdf-modal-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <span style="font-size:11px; font-weight:700; color:var(--russas-blue-dark);"><i class="fa-solid fa-circle-check" style="color:var(--success);"></i> Integrado à base da Contadoria</span>
+        <div style="display:flex; gap:8px;">
+          <button id="pdf-modal-load-btn" class="orange-button">Carregar no Formulário</button>
+          <button class="secondary-button" onclick="closePdfDossierModal()">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Espelho Oficial dos Recibos SIOPE -->
+  <div id="siope-receipt-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="siope-modal-title" tabindex="-1">
+      <div class="modal-header">
+        <div>
+          <strong id="siope-modal-title">Recibo de Transmissão SIOPE / FNDE</strong>
+          <div id="siope-modal-subtitle" style="font-size:11px; color:#FDE68A;">Município 231180 Russas - CE • CNPJ 29.935.620/0001-02</div>
+        </div>
+        <button type="button" class="modal-close-button" aria-label="Fechar janela" title="Fechar" onclick="closeSiopeModal()">&times;</button>
+      </div>
+      <div class="tricolor-bar"></div>
+      <div id="siope-modal-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <span style="font-size:11px; font-weight:700; color:var(--russas-blue-dark);">Autenticidade verificável em www.fnde.gov.br</span>
+        <div style="display:flex; gap:8px;">
+          <button class="primary-button" onclick="closeSiopeModal(); openOfficialReport('siope_evolucao');">Emitir Evolução SIOPE (A4)</button>
+          <button class="secondary-button" onclick="closeSiopeModal()">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Espelho Oficial das Atas do CACS-FUNDEB -->
+  <div id="ata-dossier-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="ata-modal-title" tabindex="-1">
+      <div class="modal-header">
+        <div>
+          <strong id="ata-modal-title">Espelho Oficial da Ata de Prestação de Contas</strong>
+          <div id="ata-modal-subtitle" style="font-size:11px; color:#FDE68A;">Câmara do FUNDEB • Conselho Municipal de Educação de Russas - CMER</div>
+        </div>
+        <button type="button" class="modal-close-button" aria-label="Fechar janela" title="Fechar" onclick="closeAtaDossierModal()">&times;</button>
+      </div>
+      <div class="tricolor-bar"></div>
+      <div id="ata-modal-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <span style="font-size:11px; font-weight:700; color:var(--russas-blue-dark);">Auditado pelo motor IA do CACS-FUNDEB / CMER</span>
+        <div style="display:flex; gap:8px;">
+          <button id="ata-modal-edit-btn" class="orange-button">Carregar no Formulário da Ata</button>
+          <button class="secondary-button" onclick="closeAtaDossierModal()">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação Customizado (Zero confirm() nativo) -->
+  <div id="confirm-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" tabindex="-1" style="max-width:440px;">
+      <div class="modal-header">
+        <strong id="confirm-modal-title"><i class="fa-solid fa-circle-question" style="color:var(--semed-yellow); margin-right:6px;"></i>Confirmação do Sistema</strong>
+        <button type="button" class="modal-close-button" aria-label="Fechar janela" title="Fechar" onclick="closeConfirmModal()">&times;</button>
+      </div>
+      <div class="tricolor-bar"></div>
+      <div id="confirm-modal-text" class="modal-body"></div>
+      <div class="modal-footer">
+        <button class="secondary-button" onclick="closeConfirmModal()">Cancelar</button>
+        <button id="confirm-modal-ok-btn" class="orange-button">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Instalar Aplicativo no Computador -->
+  <div id="install-pc-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="install-modal-title" tabindex="-1" style="max-width:650px;">
+      <div class="modal-header">
+        <strong id="install-modal-title"><i class="fa-solid fa-desktop" style="color:var(--semed-yellow); margin-right:6px;"></i>Instalar SIG-CACS FUNDEB IA no Computador</strong>
+        <button type="button" class="modal-close-button" aria-label="Fechar janela" title="Fechar" onclick="closeInstallPCModal()">&times;</button>
+      </div>
+      <div class="tricolor-bar"></div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+        <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-left:4px solid var(--russas-blue); border-radius:10px; padding:12px;">
+          <strong style="color:var(--russas-blue-dark); font-size:13px;">
+            <i class="fa-solid fa-1"></i> Instalação Direta Offline (Recomendado para Windows / Mac / Linux)
+          </strong>
+          <p style="margin:5px 0 10px; font-size:12px;">
+            Baixe o aplicativo completo em arquivo único com todos os dados oficiais de Russas - CE (Jan–Ago/2026 + Recibos SIOPE + Atas + Assinatura CMER) já embutidos. Basta salvar na <strong>Área de Trabalho</strong> e clicar duas vezes para abrir mesmo sem internet.
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button class="orange-button" onclick="downloadStandaloneDesktopApp()">
+              <i class="fa-solid fa-download"></i>
+              <span>Baixar Aplicativo Completo (.HTML Offline)</span>
+            </button>
+            <button class="secondary-button" onclick="downloadWindowsAppLauncherBat()">
+              <i class="fa-brands fa-windows" style="color:var(--russas-blue);"></i>
+              <span>Baixar Atalho Janela Windows (.BAT)</span>
+            </button>
+          </div>
+        </div>
+
+        <div style="background:#FFFBEB; border:1px solid #FDE68A; border-left:4px solid var(--semed-orange); border-radius:10px; padding:12px;">
+          <strong style="color:#78350F; font-size:13px;">
+            <i class="fa-solid fa-2"></i> Fixar como Aplicativo Nativo na Barra de Tarefas (Chrome / Edge)
+          </strong>
+          <p style="margin:5px 0 8px; font-size:12px;">
+            Para abrir o <strong>SIG-CACS FUNDEB IA</strong> como janela própria no Menu Iniciar e na Área de Trabalho:
+          </p>
+          <ol style="margin:0 0 10px 18px; padding:0; font-size:12px; line-height:1.5;">
+            <li>Clique no botão <strong>Instalar Janela do Navegador</strong> abaixo (ou no menu <strong>⋮</strong> do Chrome/Edge).</li>
+            <li>Selecione <strong>Aplicativos → Instalar este site como um aplicativo</strong> (ou <strong>Salvar e compartilhar → Criar atalho → Abrir como janela</strong>).</li>
+            <li>Confirme em <strong>Instalar</strong> para criar o ícone na Área de Trabalho.</li>
+          </ol>
+          <button id="native-pwa-install-btn" class="primary-button" onclick="triggerNativePWAInstall()">
+            <i class="fa-solid fa-window-maximize"></i>
+            <span>Instalar Janela do Navegador (PWA)</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span style="font-size:11px; color:var(--text-muted);">Prefeitura de Russas - CE • SEMED / CMER</span>
+        <button class="secondary-button" onclick="closeInstallPCModal()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Container de Notificações Toast -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ===================================================================== -->
+  <!-- SCRIPT COMPLETO: DADOS OFICIAIS RUSSAS, MOTOR IA, GRÁFICOS E QR CODE  -->
+  <!-- ===================================================================== -->
+  <script src="data.js"></script>
+<script src="app.js"></script>
+<script src="ai.js"></script>
+<script src="reports.js"></script>
+</body>
+</html>

@@ -1,0 +1,927 @@
+    const STORAGE_KEY = 'sig_cacs_fundeb_russas_real_2026_v8';
+    const API_KEY_STORAGE = 'sig_cacs_gemini_api_key';
+    const COPILOT_KEY_STORAGE = 'sig_cacs_copilot_token';
+    const AI_PROVIDER_STORAGE = 'sig_cacs_ai_provider';
+    const APP_MODULES = Object.freeze(['data.js', 'app.js', 'ai.js', 'reports.js']);
+    const REPORT_MARGIN_DEFAULTS = Object.freeze({ top: 20, right: 15, bottom: 20, left: 15 });
+    const REPORT_MARGIN_MIN_MM = 0;
+    const REPORT_MARGIN_MAX_MM = 50;
+    const QR_CODE_SIZE = 88;
+    const QR_CANVAS_SIZE = 96;
+    const QR_GRID_SIZE = 21;
+    const QR_MODULE_SIZE = 4;
+    const QR_FINDER_SIZE = 7;
+    const MODAL_FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const modalReturnFocus = new WeakMap();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          appState = JSON.parse(raw);
+          if (!appState.instituicao) appState.instituicao = getDefaultState().instituicao;
+          if (!appState.anexosOficiais) appState.anexosOficiais = JSON.parse(JSON.stringify(OFFICIAL_PDF_ATTACHMENTS_2026));
+          if (!appState.siopeBimestres) appState.siopeBimestres = JSON.parse(JSON.stringify(OFFICIAL_SIOPE_BIMESTRES_2026));
+          if (!appState.atasAnexadas) appState.atasAnexadas = JSON.parse(JSON.stringify(OFFICIAL_ATAS_ATTACHMENTS_2026));
+          if (!appState.signedDocsRegistry) appState.signedDocsRegistry = {};
+        } else {
+          appState = getDefaultState();
+          saveState();
+        }
+      } catch (e) {
+        appState = getDefaultState();
+      }
+      if (!appState.balanceteIA) appState.balanceteIA = buildLocalBalanceteText();
+      if (!appState.relatorioCruzadoIA) appState.relatorioCruzadoIA = buildLocalCrossAuditText();
+      if (!appState.parecerAnual) appState.parecerAnual = buildLocalAnnualParecerText();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('Falha ao salvar no localStorage:', e);
+      }
+    }
+
+    function formatBRL(val) {
+      const n = Number(val) || 0;
+      return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function parseCurrencyInput(str) {
+      if (typeof str === 'number') return str;
+      if (!str) return 0;
+      const cleaned = String(str).replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(?:,|$))/g, '').replace(',', '.');
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function setFormField(ids, value) {
+      const arr = Array.isArray(ids) ? ids : [ids];
+      for (const id of arr) {
+        const el = document.getElementById(id);
+        if (el) { el.value = value; return true; }
+      }
+      return false;
+    }
+
+    function getFormField(ids, fallback = '') {
+      const arr = Array.isArray(ids) ? ids : [ids];
+      for (const id of arr) {
+        const el = document.getElementById(id);
+        if (el) return el.value;
+      }
+      return fallback;
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const item = document.createElement('div');
+      item.className = 'toast-item';
+      item.innerHTML = `<i class="fa-solid fa-circle-check" style="color:var(--semed-yellow);"></i><span>${msg}</span>`;
+      container.appendChild(item);
+      setTimeout(() => {
+        item.style.opacity = '0';
+        setTimeout(() => item.remove(), 250);
+      }, 3600);
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('active'));
+
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.add('active');
+
+      const navBtn = document.getElementById(`nav-btn-${tabName}`);
+      if (navBtn) navBtn.classList.add('active');
+
+      const sidebar = document.getElementById('app-sidebar');
+      if (sidebar && sidebar.classList.contains('open')) sidebar.classList.remove('open');
+
+      if (tabName === 'timbrado') renderA4Preview();
+      if (tabName === 'cruzamento') renderCruzamentoTab();
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('app-sidebar');
+      if (sidebar) sidebar.classList.toggle('open');
+    }
+
+    function getLatestAddedMonth() {
+      const months = [
+        ...Object.keys(appState.contadoria || {}),
+        ...Object.keys(appState.atas || {})
+      ].map(Number).filter(month => Number.isInteger(month) && month >= 1 && month <= 12);
+      return months.length ? Math.max(...months) : 1;
+    }
+
+    function populateMonthSelects() {
+      const latestMonth = getLatestAddedMonth();
+      ['cont-mes', 'ata-mes', 'cruzamento-mes-detalhe', 'parecer-mes-select'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = MESES.map(m => `<option value="${m.num}">${m.nome} / 2026</option>`).join('');
+        sel.value = (id === 'cruzamento-mes-detalhe' || id === 'parecer-mes-select')
+          ? String(latestMonth)
+          : (prev || String(latestMonth));
+      });
+    }
+
+    /* ===================================================================== */
+    /* CÁLCULOS CONSOLIDADOS & RENDERIZAÇÃO DE KPIs E GRÁFICOS               */
+    /* ===================================================================== */
+    function getTotals() {
+      let recFundeb = 0, vaat = 0, vaaf = 0, vaar = 0, outras = 0, aplic = 0;
+      let despesas = 0, ap30 = 0, ap70 = 0, saldoFinal = 0, ultimoMes = 0;
+
+      MESES.forEach(m => {
+        const c = appState.contadoria[m.num];
+        if (!c) return;
+        recFundeb += Number(c.receitaFundeb) || 0;
+        vaat += Number(c.complementoVAAT) || 0;
+        vaaf += Number(c.complementoVAAF) || 0;
+        vaar += Number(c.complementoVAAR) || 0;
+        outras += Number(c.outrasReceitas) || 0;
+        aplic += Number(c.aplicacoes) || 0;
+        despesas += Number(c.despesasMes) || 0;
+        ap30 += Number(c.aplicacao30) || 0;
+        ap70 += Number(c.aplicacao70) || 0;
+        saldoFinal = Number(c.saldoAcumulado) || saldoFinal;
+        ultimoMes = m.num;
+      });
+
+      const receitaTotal = recFundeb + vaat + vaaf + vaar + outras + aplic;
+      return { recFundeb, vaat, vaaf, vaar, outras, aplic, receitaTotal, despesas, ap30, ap70, saldoFinal, ultimoMes };
+    }
+
+    function renderDashboard() {
+      const t = getTotals();
+      const latestMonth = getLatestAddedMonth();
+      const latestLabel = MESES[latestMonth - 1].nome;
+      const contCount = Object.keys(appState.contadoria || {}).length;
+      const ataCount = Object.keys(appState.atas || {}).length;
+      const baseSummary = document.getElementById('base-official-summary');
+      if (baseSummary) {
+        baseSummary.textContent = `Base Oficial Consolidada: ${contCount} demonstrativos + ${ataCount} registros de Ata | Última competência cadastrada: ${latestLabel}/2026`;
+      }
+      const receitaPeriod = document.getElementById('kpi-receita-period');
+      if (receitaPeriod) receitaPeriod.textContent = `Receita Total FUNDEB (Jan–${MESES[(t.ultimoMes || latestMonth) - 1].sigla}/2026)`;
+      const saldoPeriod = document.getElementById('kpi-saldo-period');
+      if (saldoPeriod) {
+        const month = t.ultimoMes || latestMonth;
+        const lastDay = new Date(2026, month, 0).getDate();
+        saldoPeriod.textContent = `Saldo em Conta (${String(lastDay).padStart(2, '0')}/${String(month).padStart(2, '0')}/2026)`;
+      }
+      const chartPeriod = document.getElementById('chart-monthly-period');
+      if (chartPeriod) chartPeriod.textContent = `Execução Financeira Mensal (Jan–${MESES[(t.ultimoMes || latestMonth) - 1].sigla}/2026)`;
+      document.getElementById('kpi-receita-total').textContent = formatBRL(t.receitaTotal);
+      document.getElementById('kpi-receita-sub').textContent = `FUNDEB: ${formatBRL(t.recFundeb)} | VAAT+VAAF: ${formatBRL(t.vaat + t.vaaf)}`;
+
+      const pct70Receita = t.receitaTotal > 0 ? ((t.ap70 / t.receitaTotal) * 100).toFixed(2).replace('.', ',') : '0,00';
+      document.getElementById('kpi-70-total').textContent = formatBRL(t.ap70);
+      document.getElementById('kpi-70-sub').textContent = `SIOPE 4º Bim: 65,33% | Relação Receita: ${pct70Receita}%`;
+
+      document.getElementById('kpi-30-total').textContent = formatBRL(t.ap30);
+      document.getElementById('kpi-30-sub').textContent = `Material de consumo, serviços, obras e equipamentos`;
+
+      document.getElementById('kpi-saldo-atual').textContent = formatBRL(t.saldoFinal);
+      document.getElementById('kpi-saldo-sub').textContent = `Conciliado até ${MESES[(t.ultimoMes || 8) - 1].nome}/2026 (BB)`;
+
+      renderLegalComplianceBars();
+      renderMonthlySVGChart();
+      renderSiopeSVGChart();
+    }
+
+    function renderLegalComplianceBars() {
+      const container = document.getElementById('legal-bars-container');
+      if (!container) return;
+      const siope4 = appState.siopeBimestres[appState.siopeBimestres.length - 1];
+      const rows = [
+        { label: 'Remuneração Profissionais Educação Básica (Mín. 70% — Art. 212-A, XI CF)', apurado: siope4.indicadores.magisterio70.apurado, exigido: 70.00, color: '#F97316', ok: false },
+        { label: 'Educação Infantil — VAAT (Prop. 50% VAAT Total — Ind. 1.7 SIOPE)', apurado: siope4.indicadores.infantilVaat50.apurado, exigido: 50.66, color: '#0F9D58', ok: true },
+        { label: 'Despesas de Capital — VAAT (Mín. 15% — Art. 212-A, XI CF)', apurado: siope4.indicadores.capitalVaat15.apurado, exigido: 15.00, color: '#1453A6', ok: false },
+        { label: 'Fomento Educação em Tempo Integral — ETI (Mín. 4% — Art. 212-A, XV CF)', apurado: siope4.indicadores.fomentoEti4.apurado, exigido: 4.00, color: '#0F9D58', ok: true },
+        { label: 'Aplicação Mínima em MDE (Mín. 25% Impostos e Transf. — Art. 212 CF)', apurado: siope4.indicadores.mde.apurado, exigido: 25.00, color: '#EAB308', ok: false }
+      ];
+
+      container.innerHTML = rows.map(r => {
+        const widthPct = Math.min(100, Math.max(4, (r.apurado / Math.max(r.exigido, r.apurado)) * 100));
+        return `
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11.5px; font-weight:700;">
+              <span>${r.label}</span>
+              <span class="badge ${r.ok ? 'badge-ok' : 'badge-warn'}">${r.apurado.toFixed(2).replace('.', ',')}% / ${r.exigido.toFixed(2).replace('.', ',')}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${widthPct}%; background:${r.color};"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMonthlySVGChart() {
+      const container = document.getElementById('chart-monthly-container');
+      if (!container) return;
+
+      const activeMonths = MESES.filter(m => appState.contadoria[m.num]);
+      const data = activeMonths.map(m => {
+        const c = appState.contadoria[m.num];
+        const rec = (c.receitaFundeb + c.complementoVAAT + c.complementoVAAF + c.complementoVAAR + c.outrasReceitas + c.aplicacoes) / 1e6;
+        const desp = c.despesasMes / 1e6;
+        const saldo = c.saldoAcumulado / 1e6;
+        return { label: m.sigla, rec, desp, saldo };
+      });
+
+      const W = 560, H = 250, padL = 46, padR = 16, padT = 20, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const maxVal = Math.max(26, ...data.map(d => Math.max(d.rec, d.desp, d.saldo)));
+      const yScale = v => padT + plotH - (v / maxVal) * plotH;
+      const stepX = plotW / Math.max(1, data.length);
+
+      let gridLines = '';
+      for (let i = 0; i <= 5; i++) {
+        const val = (maxVal / 5) * i;
+        const y = yScale(val);
+        gridLines += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="3 3" />`;
+        gridLines += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64748B" font-weight="700">${val.toFixed(0)}M</text>`;
+      }
+
+      let bars = '';
+      let linePoints = [];
+      data.forEach((d, idx) => {
+        const cx = padL + idx * stepX + stepX / 2;
+        const barW = Math.min(18, stepX * 0.28);
+        const yRec = yScale(d.rec);
+        const yDesp = yScale(d.desp);
+        const ySaldo = yScale(d.saldo);
+        linePoints.push(`${cx},${ySaldo}`);
+
+        bars += `
+          <rect x="${cx - barW - 1}" y="${yRec}" width="${barW}" height="${padT + plotH - yRec}" rx="3" fill="#1453A6">
+            <title>${d.label}/2026 — Receita Total: R$ ${d.rec.toFixed(2)} Mi</title>
+          </rect>
+          <rect x="${cx + 1}" y="${yDesp}" width="${barW}" height="${padT + plotH - yDesp}" rx="3" fill="#F97316">
+            <title>${d.label}/2026 — Despesas: R$ ${d.desp.toFixed(2)} Mi</title>
+          </rect>
+          <text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="10.5" fill="#1E293B" font-weight="800">${d.label}</text>
+        `;
+      });
+
+      const polyline = `<polyline fill="none" stroke="#EAB308" stroke-width="2.8" points="${linePoints.join(' ')}" />`;
+      const dots = linePoints.map((pt, i) => {
+        const [x, y] = pt.split(',');
+        return `<circle cx="${x}" cy="${y}" r="4" fill="#EAB308" stroke="#0A2E63" stroke-width="1.5"><title>${data[i].label}/2026 — Saldo Acumulado: R$ ${data[i].saldo.toFixed(2)} Mi</title></circle>`;
+      }).join('');
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Gráfico de Execução Financeira Mensal">
+          ${gridLines}
+          ${bars}
+          ${polyline}
+          ${dots}
+        </svg>
+      `;
+    }
+
+    function renderSiopeSVGChart() {
+      const container = document.getElementById('chart-siope-container');
+      if (!container) return;
+      const s4 = appState.siopeBimestres[appState.siopeBimestres.length - 1].indicadores;
+      const items = [
+        { label: 'Magistério 70%', apurado: s4.magisterio70.apurado, exigido: 70.00, ok: false },
+        { label: 'Ed. Inf. VAAT', apurado: s4.infantilVaat50.apurado, exigido: 50.66, ok: true },
+        { label: 'MDE 25%', apurado: s4.mde.apurado, exigido: 25.00, ok: false },
+        { label: 'Capital VAAT', apurado: s4.capitalVaat15.apurado, exigido: 15.00, ok: false },
+        { label: 'Fomento ETI', apurado: s4.fomentoEti4.apurado, exigido: 4.00, ok: true }
+      ];
+
+      const W = 560, H = 250, padL = 44, padR = 16, padT = 22, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const maxVal = 80;
+      const yScale = v => padT + plotH - (v / maxVal) * plotH;
+      const stepX = plotW / items.length;
+
+      let grid = '';
+      [0, 20, 40, 60, 80].forEach(v => {
+        const y = yScale(v);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="3 3" />`;
+        grid += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64748B" font-weight="700">${v}%</text>`;
+      });
+
+      let bars = '';
+      items.forEach((it, idx) => {
+        const cx = padL + idx * stepX + stepX / 2;
+        const barW = 24;
+        const yAp = yScale(it.apurado);
+        const yEx = yScale(it.exigido);
+        const fill = it.ok ? '#0F9D58' : '#F97316';
+
+        bars += `
+          <rect x="${cx - barW - 2}" y="${yAp}" width="${barW}" height="${padT + plotH - yAp}" rx="4" fill="${fill}">
+            <title>${it.label} — Apurado: ${it.apurado.toFixed(2)}%</title>
+          </rect>
+          <text x="${cx - barW / 2 - 2}" y="${yAp - 5}" text-anchor="middle" font-size="9.5" fill="#0F172A" font-weight="800">${it.apurado.toFixed(1)}%</text>
+          <rect x="${cx + 2}" y="${yEx}" width="${barW}" height="${padT + plotH - yEx}" rx="4" fill="#0A2E63">
+            <title>${it.label} — Exigido: ${it.exigido.toFixed(2)}%</title>
+          </rect>
+          <text x="${cx + barW / 2 + 2}" y="${yEx - 5}" text-anchor="middle" font-size="9.5" fill="#0A2E63" font-weight="800">${it.exigido.toFixed(0)}%</text>
+          <text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#1E293B" font-weight="800">${it.label}</text>
+        `;
+      });
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Gráfico Indicadores SIOPE">
+          ${grid}
+          ${bars}
+        </svg>
+      `;
+    }
+
+    /* ===================================================================== */
+    /* CONTADORIA, ANEXOS OFICIAIS (JAN–AGO) E RECIBOS SIOPE (1º–4º BIM.)    */
+    /* ===================================================================== */
+    function renderContadoriaTab() {
+      // 1. Grid dos 8 PDFs oficiais
+      const grid = document.getElementById('anexos-oficiais-grid');
+      if (grid) {
+        grid.innerHTML = appState.anexosOficiais.map(a => `
+          <div style="border:1px solid var(--border-light); border-left:4px solid var(--russas-blue); border-radius:12px; padding:14px; background:#F8FAFC; display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <strong style="font-size:13px; color:var(--russas-blue-dark);">${a.mesNome}</strong>
+              <span class="badge badge-ok"><i class="fa-solid fa-file-pdf"></i> ${a.paginas} págs</span>
+            </div>
+            <div style="font-size:11px; color:var(--text-muted); font-weight:600;">${a.arquivo}</div>
+            <div style="font-size:11.5px; display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#fff; padding:8px; border-radius:8px; border:1px solid #E2E8F0;">
+              <div><span style="color:var(--text-muted);">Receitas:</span><br/><strong>${formatBRL(a.totalReceitas)}</strong></div>
+              <div><span style="color:var(--text-muted);">Despesas:</span><br/><strong>${formatBRL(a.totalDespesas)}</strong></div>
+              <div style="grid-column:span 2;"><span style="color:var(--text-muted);">Saldo Final:</span> <strong style="color:var(--russas-blue);">${formatBRL(a.saldoFinal)}</strong></div>
+            </div>
+            <div style="display:flex; gap:6px; margin-top:auto;">
+              <button class="primary-button" style="flex:1; padding:7px 10px; font-size:11.5px;" onclick="openPdfDossierModal(${a.mes})">
+                <i class="fa-solid fa-eye"></i> Espelho PDF
+              </button>
+              <button class="secondary-button" style="padding:7px 10px; font-size:11.5px;" onclick="loadContadoriaIntoForm(${a.mes}); document.getElementById('cont-mes').scrollIntoView({behavior:'smooth'});">
+                <i class="fa-solid fa-pen"></i> Editar
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // 2. Grid dos 4 Recibos SIOPE
+      const sGrid = document.getElementById('siope-anexos-grid');
+      if (sGrid) {
+        sGrid.innerHTML = appState.siopeBimestres.map(s => `
+          <div style="border:1px solid var(--border-light); border-left:4px solid var(--semed-orange); border-radius:12px; padding:14px; background:#FFFBEB; display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <strong style="font-size:13px; color:var(--russas-blue-dark);">${s.periodoLabel}</strong>
+              <span class="badge badge-info">Recibo Nº ${s.recibo}</span>
+            </div>
+            <div style="font-size:11px; color:var(--text-muted);">Transmitido em ${s.dataTransmissao} • Cód.: <span class="font-mono">${s.codigoValidacao}</span></div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              <span class="badge ${s.indicadores.magisterio70.cumpriu ? 'badge-ok' : 'badge-warn'}">Magistério 70%: ${s.indicadores.magisterio70.apurado.toFixed(2)}%</span>
+              <span class="badge ${s.indicadores.infantilVaat50.cumpriu ? 'badge-ok' : 'badge-warn'}">Ed. Inf. VAAT: ${s.indicadores.infantilVaat50.apurado.toFixed(2)}%</span>
+              <span class="badge ${s.indicadores.capitalVaat15.cumpriu ? 'badge-ok' : 'badge-warn'}">Capital VAAT: ${s.indicadores.capitalVaat15.apurado.toFixed(2)}%</span>
+              <span class="badge ${s.indicadores.fomentoEti4.cumpriu ? 'badge-ok' : 'badge-warn'}">ETI: ${s.indicadores.fomentoEti4.apurado.toFixed(2)}%</span>
+            </div>
+            <div>
+              <button class="orange-button" style="padding:7px 12px; font-size:11.5px;" onclick="openSiopeModal(${s.bimestre})">
+                <i class="fa-solid fa-file-shield"></i> Abrir Espelho Recibo SIOPE
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // 3. Tabela Consolidada da Contadoria
+      const tbody = document.getElementById('contadoria-table-body');
+      const tfoot = document.getElementById('contadoria-table-foot');
+      if (tbody && tfoot) {
+        let rowsHtml = '';
+        MESES.forEach(m => {
+          const c = appState.contadoria[m.num];
+          if (!c) return;
+          rowsHtml += `
+            <tr>
+              <td><strong>${m.nome}/2026</strong></td>
+              <td class="text-right">${formatBRL(c.receitaFundeb)}</td>
+              <td class="text-right">${formatBRL(c.complementoVAAT)}</td>
+              <td class="text-right">${formatBRL(c.complementoVAAF)}</td>
+              <td class="text-right">${formatBRL((c.complementoVAAR || 0) + (c.outrasReceitas || 0))}</td>
+              <td class="text-right">${formatBRL(c.aplicacoes)}</td>
+              <td class="text-right"><strong>${formatBRL(c.despesasMes)}</strong></td>
+              <td class="text-right">${formatBRL(c.aplicacao30)}</td>
+              <td class="text-right">${formatBRL(c.aplicacao70)}</td>
+              <td class="text-right" style="color:var(--russas-blue); font-weight:800;">${formatBRL(c.saldoAcumulado)}</td>
+              <td class="text-center">
+                <button class="secondary-button" style="padding:4px 9px; font-size:11px;" onclick="loadContadoriaIntoForm(${m.num})">Editar</button>
+              </td>
+            </tr>
+          `;
+        });
+        tbody.innerHTML = rowsHtml;
+
+        const t = getTotals();
+        tfoot.innerHTML = `
+          <tr>
+            <td>TOTAL ACUM.</td>
+            <td class="text-right">${formatBRL(t.recFundeb)}</td>
+            <td class="text-right">${formatBRL(t.vaat)}</td>
+            <td class="text-right">${formatBRL(t.vaaf)}</td>
+            <td class="text-right">${formatBRL(t.vaar + t.outras)}</td>
+            <td class="text-right">${formatBRL(t.aplic)}</td>
+            <td class="text-right">${formatBRL(t.despesas)}</td>
+            <td class="text-right">${formatBRL(t.ap30)}</td>
+            <td class="text-right">${formatBRL(t.ap70)}</td>
+            <td class="text-right">${formatBRL(t.saldoFinal)}</td>
+            <td class="text-center">—</td>
+          </tr>
+        `;
+      }
+
+      const balBox = document.getElementById('balancete-ia-preview');
+      if (balBox) balBox.textContent = appState.balanceteIA;
+
+      renderQ4StatusPills();
+    }
+
+    function loadContadoriaIntoForm(mes, silent = false) {
+      const m = Number(mes);
+      const d = appState.contadoria[m];
+      if (!d) return;
+      setFormField(['cont-mes'], String(m));
+      setFormField(['cont-receita-fundeb'], d.receitaFundeb || 0);
+      setFormField(['cont-vaat'], d.complementoVAAT || 0);
+      setFormField(['cont-vaaf'], d.complementoVAAF || 0);
+      setFormField(['cont-vaar'], d.complementoVAAR || 0);
+      setFormField(['cont-outras'], d.outrasReceitas || 0);
+      setFormField(['cont-aplicacoes'], d.aplicacoes || 0);
+      setFormField(['cont-saldo-mes'], d.saldoMes || 0);
+      setFormField(['cont-despesas-mes'], d.despesasMes || 0);
+      setFormField(['cont-saldo-acumulado'], d.saldoAcumulado || 0);
+      setFormField(['cont-30'], d.aplicacao30 || 0);
+      setFormField(['cont-70'], d.aplicacao70 || 0);
+      if (!silent) showToast(`Demonstrativo de ${MESES[m - 1].nome}/2026 carregado.`);
+    }
+
+    function saveContadoriaEntry(e) {
+      e.preventDefault();
+      const m = Number(getFormField(['cont-mes'], '8'));
+      appState.contadoria[m] = {
+        receitaFundeb: parseCurrencyInput(getFormField(['cont-receita-fundeb'], '0')),
+        complementoVAAT: parseCurrencyInput(getFormField(['cont-vaat'], '0')),
+        complementoVAAF: parseCurrencyInput(getFormField(['cont-vaaf'], '0')),
+        complementoVAAR: parseCurrencyInput(getFormField(['cont-vaar'], '0')),
+        outrasReceitas: parseCurrencyInput(getFormField(['cont-outras'], '0')),
+        aplicacoes: parseCurrencyInput(getFormField(['cont-aplicacoes'], '0')),
+        saldoMes: parseCurrencyInput(getFormField(['cont-saldo-mes'], '0')),
+        despesasMes: parseCurrencyInput(getFormField(['cont-despesas-mes'], '0')),
+        saldoAcumulado: parseCurrencyInput(getFormField(['cont-saldo-acumulado'], '0')),
+        aplicacao30: parseCurrencyInput(getFormField(['cont-30'], '0')),
+        aplicacao70: parseCurrencyInput(getFormField(['cont-70'], '0'))
+      };
+      appState.balanceteIA = buildLocalBalanceteText();
+      appState.relatorioCruzadoIA = buildLocalCrossAuditText();
+      appState.parecerAnual = buildLocalAnnualParecerText();
+      saveState();
+      renderAll();
+      showToast(`Demonstrativo de ${MESES[m - 1].nome}/2026 salvo na Contadoria!`);
+    }
+
+    /* ===================================================================== */
+    /* ATAS DE PRESTAÇÃO DE CONTAS (JAN–AGO/2026)                            */
+    /* ===================================================================== */
+    function renderAtasTab() {
+      const grid = document.getElementById('atas-anexos-grid');
+      if (grid) {
+        grid.innerHTML = appState.atasAnexadas.map(ata => {
+          const isPending = ata.paginas === 0;
+          const hasDivergence = Boolean(ata.divergenciaDetectada);
+          const borderCol = isPending ? '#CA8A04' : (hasDivergence ? '#DC2626' : '#0F9D58');
+          const badgeCls = isPending ? 'badge-warn' : (hasDivergence ? 'badge-err' : 'badge-ok');
+          return `
+            <div style="border:1px solid var(--border-light); border-left:4px solid ${borderCol}; border-radius:12px; padding:14px; background:#F8FAFC; display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <strong style="font-size:13px; color:var(--russas-blue-dark);">${ata.competenciaLabel}</strong>
+                <span class="badge ${badgeCls}">${isPending ? 'Pendente PDF' : (hasDivergence ? 'Ressalva R$ 6 Mi' : 'Conforme')}</span>
+              </div>
+              <div style="font-size:11px; color:var(--text-muted); font-weight:700;">${ata.arquivo}</div>
+              <div style="font-size:11.5px; color:var(--text-main);">
+                <strong>Reunião:</strong> ${ata.dataReuniao}<br/>
+                <strong>Presidenta:</strong> ${ata.presidenta}
+              </div>
+              <div style="display:flex; gap:6px; margin-top:auto;">
+                <button class="primary-button" style="flex:1; padding:7px 10px; font-size:11.5px;" onclick="openAtaDossierModal('${ata.id}')">
+                  <i class="fa-solid fa-eye"></i> Espelho da Ata
+                </button>
+                <button class="secondary-button" style="padding:7px 10px; font-size:11.5px;" onclick="loadAtaIntoForm(${ata.mesesCobertos[0]}); document.getElementById('ata-mes').scrollIntoView({behavior:'smooth'});">
+                  <i class="fa-solid fa-pen"></i> Editar
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const tbody = document.getElementById('atas-table-body');
+      if (tbody) {
+        let html = '';
+        MESES.forEach(m => {
+          const a = appState.atas[m.num];
+          if (!a) return;
+          const recTotal = (a.receitaFundeb || 0) + (a.complementoVAAT || 0) + (a.complementoVAAF || 0) + (a.complementoVAAR || 0) + (a.outrasReceitas || 0) + (a.aplicacoes || 0);
+          html += `
+            <tr>
+              <td><strong>${m.nome}/2026</strong></td>
+              <td style="font-size:11.5px;">${a.dataReuniao || '—'}</td>
+              <td class="text-right">${formatBRL(recTotal)}</td>
+              <td class="text-right"><strong>${formatBRL(a.despesasMes)}</strong></td>
+              <td class="text-right" style="color:var(--russas-blue); font-weight:800;">${formatBRL(a.saldoAcumulado)}</td>
+              <td style="font-size:11px;">${a.deliberacao || '—'}</td>
+              <td class="text-center">
+                <button class="secondary-button" style="padding:4px 9px; font-size:11px;" onclick="loadAtaIntoForm(${m.num})">Editar</button>
+              </td>
+            </tr>
+          `;
+        });
+        tbody.innerHTML = html;
+      }
+
+      renderQ4StatusPills();
+    }
+
+    function loadAtaIntoForm(mes, silent = false) {
+      const m = Number(mes);
+      const a = appState.atas[m];
+      if (!a) return;
+      setFormField(['ata-mes'], String(m));
+      setFormField(['ata-data-reuniao'], a.dataReuniao || '');
+      setFormField(['ata-deliberacao'], a.deliberacao || '');
+      setFormField(['ata-receita-fundeb'], a.receitaFundeb || 0);
+      setFormField(['ata-vaat'], a.complementoVAAT || 0);
+      setFormField(['ata-vaaf'], a.complementoVAAF || 0);
+      setFormField(['ata-vaar'], a.complementoVAAR || 0);
+      setFormField(['ata-outras'], a.outrasReceitas || 0);
+      setFormField(['ata-aplicacoes'], a.aplicacoes || 0);
+      setFormField(['ata-saldo-mes'], a.saldoMes || 0);
+      setFormField(['ata-despesas-mes'], a.despesasMes || 0);
+      setFormField(['ata-saldo-acumulado'], a.saldoAcumulado || 0);
+      setFormField(['ata-30'], a.aplicacao30 || 0);
+      setFormField(['ata-70'], a.aplicacao70 || 0);
+      setFormField(['ata-observacoes'], a.observacoes || '');
+      if (!silent) showToast(`Ata de ${MESES[m - 1].nome}/2026 carregada.`);
+    }
+
+    function saveAtaEntry(e) {
+      e.preventDefault();
+      const m = Number(getFormField(['ata-mes'], '8'));
+      appState.atas[m] = {
+        dataReuniao: getFormField(['ata-data-reuniao'], ''),
+        deliberacao: getFormField(['ata-deliberacao'], ''),
+        receitaFundeb: parseCurrencyInput(getFormField(['ata-receita-fundeb'], '0')),
+        complementoVAAT: parseCurrencyInput(getFormField(['ata-vaat'], '0')),
+        complementoVAAF: parseCurrencyInput(getFormField(['ata-vaaf'], '0')),
+        complementoVAAR: parseCurrencyInput(getFormField(['ata-vaar'], '0')),
+        outrasReceitas: parseCurrencyInput(getFormField(['ata-outras'], '0')),
+        aplicacoes: parseCurrencyInput(getFormField(['ata-aplicacoes'], '0')),
+        saldoMes: parseCurrencyInput(getFormField(['ata-saldo-mes'], '0')),
+        despesasMes: parseCurrencyInput(getFormField(['ata-despesas-mes'], '0')),
+        saldoAcumulado: parseCurrencyInput(getFormField(['ata-saldo-acumulado'], '0')),
+        aplicacao30: parseCurrencyInput(getFormField(['ata-30'], '0')),
+        aplicacao70: parseCurrencyInput(getFormField(['ata-70'], '0')),
+        observacoes: getFormField(['ata-observacoes'], '')
+      };
+      appState.relatorioCruzadoIA = buildLocalCrossAuditText();
+      appState.balanceteIA = buildLocalBalanceteText();
+      appState.parecerAnual = buildLocalAnnualParecerText();
+      saveState();
+      renderAll();
+      showToast(`Ata de ${MESES[m - 1].nome}/2026 salva e cruzada com a Contadoria!`);
+    }
+
+    function handleNewAtaAttachment(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      handleFileUploadExtract(event, 'atas');
+    }
+
+    function renderQ4StatusPills() {
+      const targetMonths = [9, 10, 11, 12];
+      const contContainer = document.getElementById('cont-q4-pills');
+      const ataContainer = document.getElementById('ata-q4-pills');
+
+      if (contContainer) {
+        contContainer.innerHTML = targetMonths.map(m => {
+          const hasData = Boolean(appState.contadoria[m]);
+          const nome = MESES[m - 1].nome;
+          return `<span class="badge ${hasData ? 'badge-ok' : 'badge-warn'}" style="cursor:pointer;" onclick="setFormField(['cont-mes'], '${m}'); loadContadoriaIntoForm(${m});">
+            <i class="fa-solid ${hasData ? 'fa-circle-check' : 'fa-clock'}"></i> ${nome}: ${hasData ? 'Extraído' : 'Aguardando Upload'}
+          </span>`;
+        }).join('');
+      }
+
+      if (ataContainer) {
+        ataContainer.innerHTML = targetMonths.map(m => {
+          const hasData = Boolean(appState.atas[m]);
+          const nome = MESES[m - 1].nome;
+          return `<span class="badge ${hasData ? 'badge-ok' : 'badge-warn'}" style="cursor:pointer;" onclick="setFormField(['ata-mes'], '${m}'); loadAtaIntoForm(${m});">
+            <i class="fa-solid ${hasData ? 'fa-circle-check' : 'fa-clock'}"></i> ${nome}: ${hasData ? 'Extraída' : 'Aguardando Upload'}
+          </span>`;
+        }).join('');
+      }
+    }
+
+    async function callGeminiAPI(prompt, useSearch = false) {
+      const apiKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      if (!apiKey) return null;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const payload = {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }]
+      };
+      if (useSearch) {
+        payload.tools = [{ google_search: {} }];
+      }
+      const delays = [1000, 2000, 4000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (txt) return txt;
+          }
+          if (res.status !== 429 && res.status < 500) break;
+        } catch (e) {
+          // Retry silencioso
+        }
+        if (attempt < delays.length) {
+          await new Promise(r => setTimeout(r, delays[attempt]));
+        }
+      }
+      return null;
+    }
+
+    async function callCopilotAPI(prompt) {
+      const token = localStorage.getItem(COPILOT_KEY_STORAGE) || '';
+      if (!token) return null;
+      try {
+        const res = await fetch('https://models.inference.ai.azure.com/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            temperature: 0.2,
+            messages: [
+              { role: 'system', content: 'Você é auditor técnico do CACS-FUNDEB. Responda em português formal, com base estrita nos dados fornecidos, sem inventar fatos.' },
+              { role: 'user', content: prompt }
+            ]
+          })
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data?.choices?.[0]?.message?.content || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function buildAIAuditDataset() {
+      const t = getTotals();
+      const months = [...new Set([
+        ...Object.keys(appState.contadoria || {}),
+        ...Object.keys(appState.atas || {})
+      ])].sort((a, b) => Number(a) - Number(b));
+      const contRows = months.map(k => {
+        const c = appState.contadoria[k];
+        const a = appState.atas && appState.atas[k];
+        return {
+          mes: k,
+          contadoria: c || null,
+          ata: a || null
+        };
+      });
+      return {
+        ente: 'Prefeitura Municipal de Russas - CE',
+        exercicio: 2026,
+        fundamento: 'Lei nº 14.113/2020 e Constituição Federal',
+        ultimaCompetenciaCadastrada: getLatestAddedMonth(),
+        totais: t,
+        meses: contRows
+      };
+    }
+
+    async function callAuditAI(prompt, useSearch = false) {
+      const provider = localStorage.getItem(AI_PROVIDER_STORAGE) || 'gemini';
+      if (provider === 'gemini') return await callGeminiAPI(prompt, useSearch);
+      if (provider === 'copilot') return await callCopilotAPI(prompt);
+      if (provider === 'dual') {
+        const [geminiResult, copilotResult] = await Promise.all([
+          callGeminiAPI(prompt, useSearch),
+          callCopilotAPI(prompt)
+        ]);
+        if (geminiResult && copilotResult) {
+          return [
+            'ANÁLISE CONCILIADA — GEMINI 3 FLASH + GITHUB COPILOT',
+            '',
+            'A. RESULTADO GEMINI',
+            geminiResult,
+            '',
+            'B. RESULTADO COPILOT',
+            copilotResult,
+            '',
+            'C. CONCLUSÃO TÉCNICA CONCILIADA',
+            'Os resultados devem ser considerados convergentes somente quando apontarem para o mesmo fato financeiro ou documental. Divergências entre os motores devem ser submetidas à conferência humana da Contadoria e do CACS-FUNDEB antes da assinatura oficial.',
+            '',
+            'D. RASTREABILIDADE',
+            'Base utilizada: Contadoria, Atas, SIOPE/FNDE e dados consolidados de Jan–Ago/2026.'
+          ].join('\n');
+        }
+        return geminiResult || copilotResult;
+      }
+      return null;
+    }
+
+    function renderAll() {
+      populateMonthSelects();
+      loadInstitutionInputs();
+      renderDashboard();
+      renderContadoriaTab();
+      renderAtasTab();
+      renderCruzamentoTab();
+      loadContadoriaIntoForm(Number(getFormField(['cont-mes'], '8')), true);
+      loadAtaIntoForm(Number(getFormField(['ata-mes'], '8')), true);
+      loadMonthlyParecerEditor();
+
+      const edAnual = document.getElementById('parecer-anual-editor');
+      if (edAnual) edAnual.value = appState.parecerAnual || '';
+
+      const pillCont = document.getElementById('pill-cont-count');
+      const pillAtas = document.getElementById('pill-atas-count');
+      if (pillCont) pillCont.textContent = String(Object.keys(appState.contadoria || {}).length);
+      if (pillAtas) pillAtas.textContent = String((appState.atasAnexadas || []).filter(a => a.paginas > 0).length);
+
+      updateSidebarApiLabel();
+      renderA4Preview();
+    }
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    function initPWAManifest() {
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#0A2E63"/><path d="M96 18L164 44V98C164 140 135 170 96 182C57 170 28 140 28 98V44L96 18Z" fill="#1453A6" stroke="#FACC15" stroke-width="8"/><rect x="44" y="96" width="104" height="18" fill="#F97316"/><rect x="44" y="114" width="104" height="16" fill="#FACC15"/><text x="96" y="76" text-anchor="middle" fill="#FFFFFF" font-family="Arial" font-weight="900" font-size="24">FUNDEB</text></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+        const manifest = {
+          name: 'SIG-CACS FUNDEB IA — Russas / SEMED / CMER',
+          short_name: 'CACS-FUNDEB IA',
+          description: 'Sistema Generativo de Acompanhamento e Auditoria do Novo FUNDEB — Russas - CE',
+          start_url: window.location.href,
+          display: 'standalone',
+          background_color: '#F4F7FB',
+          theme_color: '#0A2E63',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.getElementById('pwa-manifest-link');
+        if (link) link.href = URL.createObjectURL(blob);
+      } catch (e) {
+        console.warn('Manifest PWA:', e);
+      }
+    }
+
+    function openInstallPCModal() {
+      openModal('install-pc-modal');
+    }
+
+    function closeInstallPCModal() {
+      closeModal('install-pc-modal');
+    }
+
+    async function triggerNativePWAInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          closeInstallPCModal();
+          showToast('Aplicativo instalado na Área de Trabalho com sucesso!');
+        }
+      } else {
+        showToast('No Chrome/Edge, clique no menu (⋮) → Aplicativos → Instalar este site como um aplicativo, ou baixe o arquivo .HTML offline acima.');
+      }
+    }
+
+    async function downloadStandaloneDesktopApp() {
+      try {
+        const [cssResponse, ...moduleResponses] = await Promise.all([
+          fetch('./styles.css'),
+          ...APP_MODULES.map(modulePath => fetch('./' + modulePath))
+        ]);
+        if (!cssResponse.ok || moduleResponses.some(response => !response.ok)) {
+          throw new Error('Os arquivos do aplicativo não puderam ser carregados.');
+        }
+        const [cssText, ...moduleTexts] = await Promise.all([
+          cssResponse.text(),
+          ...moduleResponses.map(response => response.text())
+        ]);
+        saveState();
+        const docClone = document.documentElement.cloneNode(true);
+        docClone.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+        docClone.querySelectorAll('.modal-backdrop').forEach(m => m.setAttribute('aria-hidden', 'true'));
+        const toastBox = docClone.querySelector('#toast-container');
+        if (toastBox) toastBox.innerHTML = '';
+
+        const stylesheetLink = docClone.querySelector('link[rel="stylesheet"][href="styles.css"]');
+        if (!stylesheetLink) throw new Error('A folha de estilos do aplicativo não foi encontrada.');
+        const inlineStyles = document.createElement('style');
+        inlineStyles.textContent = cssText;
+        stylesheetLink.replaceWith(inlineStyles);
+
+        APP_MODULES.forEach((modulePath, index) => {
+          const moduleScript = docClone.querySelector(`script[src="${modulePath}"]`);
+          if (!moduleScript) throw new Error('Módulo não encontrado: ' + modulePath);
+          const inlineScript = document.createElement('script');
+          inlineScript.textContent = moduleTexts[index];
+          moduleScript.replaceWith(inlineScript);
+        });
+
+        const stateHydrationScript = document.createElement('script');
+        stateHydrationScript.textContent = `try { if (!localStorage.getItem('${STORAGE_KEY}')) { localStorage.setItem('${STORAGE_KEY}', ${JSON.stringify(JSON.stringify(appState))}); } } catch(e) {}`;
+        docClone.querySelector('head')?.appendChild(stateHydrationScript);
+
+        const fullHtml = '<!DOCTYPE html>\n' + docClone.outerHTML;
+        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'SIG_CACS_FUNDEB_IA_RUSSAS_2026.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Aplicativo baixado! Salve "SIG_CACS_FUNDEB_IA_RUSSAS_2026.html" na Área de Trabalho e dê duplo clique para abrir.');
+      } catch (error) {
+        console.error('Falha ao preparar o aplicativo offline:', error);
+        showToast('Não foi possível gerar o arquivo offline. Verifique a conexão e tente novamente.');
+      }
+    }
+
+    function downloadWindowsAppLauncherBat() {
+      const batLines = [
+        '@echo off',
+        'title SIG-CACS FUNDEB IA - Russas / SEMED / CMER',
+        'set "APP_FILE=%~dp0SIG_CACS_FUNDEB_IA_RUSSAS_2026.html"',
+        'if not exist "%APP_FILE%" set "APP_FILE=%USERPROFILE%\\Downloads\\SIG_CACS_FUNDEB_IA_RUSSAS_2026.html"',
+        'if not exist "%APP_FILE%" (',
+        '  echo Arquivo SIG_CACS_FUNDEB_IA_RUSSAS_2026.html nao encontrado na mesma pasta ou em Downloads.',
+        '  pause',
+        '  exit /b',
+        ')',
+        'where msedge >nul 2>nul && (start "" msedge --app="file:///%APP_FILE:\\=/%" & exit /b)',
+        'where chrome >nul 2>nul && (start "" chrome --app="file:///%APP_FILE:\\=/%" & exit /b)',
+        'start "" "%APP_FILE%"'
+      ].join('\r\n');
+      const blob = new Blob([batLines], { type: 'application/x-bat' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Abrir_SIG_CACS_FUNDEB_Russas.bat';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Atalho executável Windows (.BAT) baixado!');
+    }
+
+    window.onload = function () {
+      initializeModalAccessibility();
+      initPWAManifest();
+      loadState();
+      renderAll();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(function (error) {
+          console.warn('Registro do Service Worker:', error);
+        });
+      }
+    };
+  

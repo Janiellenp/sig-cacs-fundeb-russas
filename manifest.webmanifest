@@ -1,0 +1,18 @@
+{
+  "name": "SIG-CACS FUNDEB IA — Russas / SEMED / CMER",
+  "short_name": "CACS-FUNDEB IA",
+  "description": "Sistema Generativo de Acompanhamento e Auditoria do Novo FUNDEB — Russas - CE",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F7FB",
+  "theme_color": "#0A2E63",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

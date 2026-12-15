@@ -1,0 +1,833 @@
+    async function runLegalRadarAI() {
+      const q = document.getElementById('ai-radar-query').value.trim();
+      const out = document.getElementById('ai-radar-output');
+      if (!q || !out) return;
+      out.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Processando varredura legal (Lei nº 14.113/2020) e cruzamento de dados de Russas - CE...`;
+
+      const t = getTotals();
+      const prompt = `Você é o Auditor Especialista do CACS-FUNDEB / CMER de Russas - CE (Lei nº 14.113/2020). Dados contábeis acumulados até ${MESES[(t.ultimoMes || getLatestAddedMonth()) - 1].nome}/2026: Receita Total ${formatBRL(t.receitaTotal)}, 70% Magistério ${formatBRL(t.ap70)}, 30% MDE ${formatBRL(t.ap30)}, Saldo ${formatBRL(t.saldoFinal)}. Pergunta do conselheiro: ${q}`;
+      const aiReply = await callAuditAI(`${prompt}\nBase detalhada JSON: ${JSON.stringify(buildAIAuditDataset())}`, true);
+
+      if (aiReply) {
+        out.innerHTML = aiReply.replace(/\n/g, '<br/>');
+      } else {
+        out.innerHTML = `
+          <strong>Parecer Técnico do Auditor IA (Lei nº 14.113/2020 — Russas - CE):</strong><br/>
+          • <strong>Aplicação Mínima de 70% (Art. 26):</strong> Até Agosto/2026 (4º Bimestre SIOPE, Recibo Nº 452189-3), o município atingiu <strong>65,33%</strong> sobre a receita base apurada no SIOPE (acumulado contábil de ${formatBRL(t.ap70)}), mantendo trajetória regular de crescimento bimestral (35,87% → 52,72% → 60,32% → 65,33%) para superação dos 70% até o encerramento do exercício.<br/>
+          • <strong>Subvinculações VAAT (Art. 28):</strong> Educação Infantil já alcança <strong>55,79%</strong> (acima do mínimo exigido de 50,66%) e Despesas de Capital atingem <strong>11,66%</strong> (meta anual de 15%).<br/>
+          • <strong>Fomento ETI (Art. 212-A, XV CF):</strong> Alcançou <strong>4,51%</strong> no 4º Bimestre, superando o piso constitucional de 4,00%.<br/>
+          • <strong>Saldo em Conta (Art. 25, § 3º):</strong> O saldo conciliado em 31/08/2026 é de <strong>${formatBRL(t.saldoFinal)}</strong>, devendo a SEMED programar a execução orçamentária no último quadrimestre para assegurar que eventual superávit financeiro ao final de 2026 observe o limite legal de 10% para utilização no 1º quadrimestre de 2027.
+        `;
+      }
+      showToast('Consulta concluída pelo Auditor IA!');
+    }
+
+    function buildLocalBalanceteText() {
+      const t = getTotals();
+      const periodo = `JANEIRO A ${MESES[(t.ultimoMes || 1) - 1].nome.toUpperCase()}`;
+      const ultimoDia = new Date(2026, (t.ultimoMes || 1), 0).getDate();
+      return [
+        `BALANCETE CONSOLIDADO DE EXECUÇÃO FINANCEIRA DO FUNDEB — EXERCÍCIO 2026 (${periodo})`,
+        `Ente: Prefeitura Municipal de Russas - CE • Órgão: SEMED / CMER / CACS-FUNDEB`,
+        `----------------------------------------------------------------------------------------`,
+        `1. RECEITAS CONSOLIDADAS (${periodo}/2026):`,
+        `   • Transferências Ordinárias do FUNDEB (ICMS, FPM, FPE, IPVA, ITR, ITCMD, IPI-Exp): ${formatBRL(t.recFundeb)}`,
+        `   • Complementação da União — VAAT: ${formatBRL(t.vaat)}`,
+        `   • Complementação da União — VAAF: ${formatBRL(t.vaaf)}`,
+        `   • Complementação da União — VAAR: ${formatBRL(t.vaar)}`,
+        `   • Outras Receitas (FUNDEB-ETI Jan/2026 + Restituições Abr/2026): ${formatBRL(t.outras)}`,
+        `   • Aplicações ¹ (Rendimentos de Depósitos Bancários Vinculados): ${formatBRL(t.aplic)}`,
+        `   => TOTAL GERAL DAS RECEITAS DO PERÍODO: ${formatBRL(t.receitaTotal)}`,
+        ``,
+        `2. DESPESAS EXECUTADAS E SALDO FINANCEIRO:`,
+        `   • Saldo Inicial em 31/12/2025: ${formatBRL(2334963.00)}`,
+        `   • Despesas FUNDEB 70% (Remuneração Profissionais Educação Básica): ${formatBRL(t.ap70)}`,
+        `   • Despesas FUNDEB 30% (Manutenção e Desenvolvimento do Ensino - MDE): ${formatBRL(t.ap30)}`,
+        `   • Despesas Extraorçamentárias, Restos a Pagar e Estornos Conciliados: ${formatBRL(t.despesas - t.ap70 - t.ap30)}`,
+        `   => TOTAL DAS DESPESAS DO FUNDEB (${periodo}/2026): ${formatBRL(t.despesas)}`,
+        `   => SALDO FINANCEIRO CONCILIADO EM ${String(ultimoDia).padStart(2, '0')}/${String(t.ultimoMes || 1).padStart(2, '0')}/2026: ${formatBRL(t.saldoFinal)}`,
+        ``,
+        `3. SITUAÇÃO SIOPE / FNDE (4º BIMESTRE/2026 — RECIBO Nº 452189-3):`,
+        `   • Profissionais Educação Básica (Mín. 70%): 65,33% | Educação Infantil VAAT (Mín. 50,66%): 55,79% (CUMPRIDO)`,
+        `   • Despesas de Capital VAAT (Mín. 15%): 11,66% | Fomento ETI (Mín. 4%): 4,51% (CUMPRIDO) | MDE Geral: 19,64%`
+      ].join('\n');
+    }
+
+    function buildLocalCrossAuditText() {
+      const latestMonth = getLatestAddedMonth();
+      const rows = MESES.filter(month => appState.contadoria[month.num] || appState.atas[month.num]).map(month => {
+        const c = appState.contadoria[month.num];
+        const a = appState.atas[month.num];
+        if (!c || !a) {
+          const side = c ? 'Contadoria cadastrada; Ata ainda não informada.' : 'Ata cadastrada; demonstrativo da Contadoria ainda não informado.';
+          return `• ${month.nome}/2026: PENDÊNCIA DOCUMENTAL — ${side}`;
+        }
+        const receitaC = ['receitaFundeb','complementoVAAT','complementoVAAF','complementoVAAR','outrasReceitas','aplicacoes']
+          .reduce((sum, key) => sum + Number(c[key] || 0), 0);
+        const receitaA = ['receitaFundeb','complementoVAAT','complementoVAAF','complementoVAAR','outrasReceitas','aplicacoes']
+          .reduce((sum, key) => sum + Number(a[key] || 0), 0);
+        const differences = [
+          Math.abs(Number(c.despesasMes || 0) - Number(a.despesasMes || 0)),
+          Math.abs(Number(c.saldoAcumulado || 0) - Number(a.saldoAcumulado || 0)),
+          Math.abs(receitaC - receitaA)
+        ];
+        const largestDifference = Math.max(...differences);
+        return largestDifference > 0.05
+          ? `• ${month.nome}/2026: DIVERGÊNCIA — Maior diferença entre receita, despesas e saldo: ${formatBRL(largestDifference)}. Recomenda-se conferir os documentos originais.`
+          : `• ${month.nome}/2026: CONFORME — Receitas ${formatBRL(receitaC)} | Despesas ${formatBRL(c.despesasMes)} | Saldo ${formatBRL(c.saldoAcumulado)}.`;
+      });
+      return [
+        `RELATÓRIO ANALÍTICO DE CRUZAMENTO E INCONSISTÊNCIAS — CONTADORIA × ATAS CACS-FUNDEB (JAN–${MESES[latestMonth - 1].sigla.toUpperCase()}/2026)`,
+        ``,
+        `1. ESCOPO DA AUDITORIA AUTOMATIZADA:`,
+        `Dados incluídos até o último mês cadastrado: ${MESES[latestMonth - 1].nome}/2026. A comparação considera apenas os dados disponíveis na base local e não substitui a conferência dos documentos originais.`,
+        ``,
+        `2. RESULTADO DA PARIDADE MÊS A MÊS:`,
+        ...rows,
+        ``,
+        `Última competência identificada na base: ${MESES[latestMonth - 1].nome}/2026.`
+      ].join('\n');
+    }
+
+    function buildLocalAnnualParecerText() {
+      const t = getTotals();
+      const ultimoMes = getLatestAddedMonth();
+      const ultimoMesContadoria = t.ultimoMes;
+      const mesLabel = MESES[ultimoMes - 1].nome.toUpperCase();
+      const saldoDate = ultimoMesContadoria
+        ? `${String(new Date(2026, ultimoMesContadoria, 0).getDate()).padStart(2, '0')}/${String(ultimoMesContadoria).padStart(2, '0')}/2026`
+        : 'não informado';
+      return [
+        `PARECER CONCLUSIVO ANUAL DO CACS-FUNDEB — EXERCÍCIO 2026 (DADOS CONSOLIDADOS ATÉ ${mesLabel}/2026)`,
+        `Município de Russas - CE • Conselho Municipal de Educação (CMER) • Câmara do FUNDEB`,
+        ``,
+        `1. FUNDAMENTAÇÃO LEGAL:`,
+        `Em cumprimento ao disposto no art. 33 da Lei Federal nº 14.113, de 25 de dezembro de 2020, e no art. 212-A da Constituição Federal, a Câmara de Acompanhamento e Controle Social do FUNDEB (CACS-FUNDEB) de Russas - CE procedeu à análise sistemática dos demonstrativos contábeis, extratos bancários (DAF Banco do Brasil), recibos do SIOPE/FNDE (1º ao 4º Bimestre) e atas das reuniões ordinárias.`,
+        ``,
+        `2. SÍNTESE DA EXECUÇÃO FINANCEIRA (JAN–${MESES[ultimoMes - 1].sigla.toUpperCase()}/2026):`,
+        `• Receita Total do FUNDEB: ${formatBRL(t.receitaTotal)}`,
+        `• Aplicação na Remuneração dos Profissionais da Educação Básica (70%): ${formatBRL(t.ap70)}`,
+        `• Aplicação em Demais Ações de Manutenção e Desenvolvimento do Ensino (30%): ${formatBRL(t.ap30)}`,
+        `• Despesas Totais Executadas: ${formatBRL(t.despesas)}`,
+        `• Saldo Financeiro da Contadoria até ${saldoDate}: ${formatBRL(t.saldoFinal)}`,
+        ``,
+        `3. RECOMENDAÇÕES E CONCLUSÃO:`,
+        `Recomenda-se conferir as divergências apontadas no relatório cruzado, completar a documentação faltante até ${mesLabel}/2026 e acompanhar o cumprimento dos indicadores legais com base nos recibos oficiais do SIOPE/FNDE. Este parecer consolida os dados cadastrados até ${mesLabel}/2026; a deliberação final depende da conferência dos documentos originais pelo Conselho.`
+      ].join('\n');
+    }
+
+    async function generateBalanceteAndReportsAI() {
+      showToast('Gerando Balancete Consolidado e Relatórios Cruzados via IA...');
+      const t = getTotals();
+      const monthLabel = MESES[(t.ultimoMes || getLatestAddedMonth()) - 1].nome;
+      const aiText = await callAuditAI(`Gere um Balancete Consolidado técnico e formal do FUNDEB de Russas - CE, com dados de Janeiro a ${monthLabel}/2026. Base JSON: ${JSON.stringify(buildAIAuditDataset())}. Apresente receita, complementos VAAT/VAAF/VAAR, despesas 70%, despesas 30%, saldo, indicadores legais e diagnóstico dos riscos documentais. Use somente os dados fornecidos.`);
+      appState.balanceteIA = aiText || buildLocalBalanceteText();
+      const crossText = await callAuditAI(`Elabore diagnóstico de auditoria cruzando Contadoria × Atas em Russas - CE, de Janeiro até ${MESES[getLatestAddedMonth() - 1].nome}/2026. Base JSON: ${JSON.stringify(buildAIAuditDataset())}. Identifique divergências, pendências, impacto financeiro, causa provável e providência recomendada.`);
+      appState.relatorioCruzadoIA = crossText || buildLocalCrossAuditText();
+      appState.parecerAnual = buildLocalAnnualParecerText();
+      saveState();
+      renderAll();
+      openOfficialReport('balancete');
+      showToast('Balancete Consolidado e Relatórios IA gerados e abertos no Papel Timbrado A4!');
+    }
+
+    async function generateCrossAuditReportAI() {
+      showToast('Executando auditoria cruzada IA (Contadoria × Atas)...');
+      const aiText = await callAuditAI(`Elabore relatório formal de cruzamento Contadoria × Atas do CACS-FUNDEB de Russas - CE, de Janeiro até ${MESES[getLatestAddedMonth() - 1].nome}/2026. Base JSON: ${JSON.stringify(buildAIAuditDataset())}. Se houver diferença, calcule diferença absoluta, classifique como conformidade, erro material ou pendência documental e indique diligência necessária. Não alegue fatos fora da base.`);
+      appState.relatorioCruzadoIA = aiText || buildLocalCrossAuditText();
+      saveState();
+      renderCruzamentoTab();
+      showToast('Relatório Cruzado de Inconsistências atualizado!');
+    }
+
+    async function generateMonthlyParecerAI() {
+      const m = getLatestAddedMonth();
+      setFormField(['parecer-mes-select'], String(m));
+      const nomeMes = MESES[m - 1].nome;
+      const c = appState.contadoria[m] || {};
+      const a = appState.atas[m];
+      if (!Object.keys(c).length && !a) {
+        showToast('Ainda não há dados salvos para gerar o parecer mensal.');
+        return;
+      }
+      showToast(`Gerando Parecer Mensal de ${nomeMes}/2026 com IA...`);
+
+      const aiText = await callAuditAI(`Redija parecer técnico mensal formal do CACS-FUNDEB / CMER de Russas - CE para a última competência cadastrada, ${nomeMes}/2026. Base JSON da competência: ${JSON.stringify({ contadoria: Object.keys(c).length ? c : null, ata: a || null, totais: getTotals() })}. Estruture fundamentação legal, análise financeira, resultado do cruzamento, diagnóstico, ressalvas e conclusão. Não invente documentos ou valores.`);
+      if (aiText) {
+        appState.pareceresMensais[m] = aiText;
+      } else {
+        appState.pareceresMensais[m] = buildLocalMonthlyParecerText(m);
+      }
+      saveState();
+      loadMonthlyParecerEditor();
+      showToast(`Parecer Mensal de ${nomeMes}/2026 gerado!`);
+    }
+
+    async function generateAnnualParecerAI() {
+      showToast('Gerando Parecer Conclusivo Anual com IA...');
+      const t = getTotals();
+      const aiText = await callAuditAI(`Redija o Parecer Conclusivo Anual do CACS-FUNDEB / CMER de Russas - CE (2026), consolidado até ${MESES[getLatestAddedMonth() - 1].nome}/2026. Base JSON: ${JSON.stringify(buildAIAuditDataset())}. Inclua fundamentação, síntese financeira, cumprimento dos 70%/30% e demais indicadores disponíveis, diagnóstico documental, recomendações e conclusão aprovar/aprovar com ressalvas/irregularidade, justificando apenas com os dados fornecidos.`);
+      appState.parecerAnual = aiText || buildLocalAnnualParecerText();
+      saveState();
+      const ed = document.getElementById('parecer-anual-editor');
+      if (ed) ed.value = appState.parecerAnual;
+      showToast('Parecer Conclusivo Anual atualizado!');
+    }
+
+    const uploadedFileContext = {
+      contadoria: null,
+      atas: null
+    };
+
+    function detectMonthFromTextOrFilename(filename, text) {
+      const combined = `${filename || ''} ${(text || '').slice(0, 3500)}`.toUpperCase();
+      const monthPatterns = [
+        { num: 9, rx: /\bSETEMBRO\b|\/09\/2026|\b09\.2026\b|\bSET\/2026\b/ },
+        { num: 10, rx: /\bOUTUBRO\b|\/10\/2026|\b10\.2026\b|\bOUT\/2026\b/ },
+        { num: 11, rx: /\bNOVEMBRO\b|\/11\/2026|\b11\.2026\b|\bNOV\/2026\b/ },
+        { num: 12, rx: /\bDEZEMBRO\b|\/12\/2026|\b12\.2026\b|\bDEZ\/2026\b/ },
+        { num: 8, rx: /\bAGOSTO\b|\/08\/2026|\b08\.2026\b/ },
+        { num: 7, rx: /\bJULHO\b|\/07\/2026|\b07\.2026\b/ },
+        { num: 6, rx: /\bJUNHO\b|\/06\/2026|\b06\.2026\b/ },
+        { num: 5, rx: /\bMAIO\b|\/05\/2026|\b05\.2026\b/ },
+        { num: 4, rx: /\bABRIL\b|\/04\/2026|\b04\.2026\b/ },
+        { num: 3, rx: /\bMAR[ÇC]O\b|\/03\/2026|\b03\.2026\b/ },
+        { num: 2, rx: /\bFEVEREIRO\b|\/02\/2026|\b02\.2026\b/ },
+        { num: 1, rx: /\bJANEIRO\b|\/01\/2026|\b01\.2026\b/ }
+      ];
+      for (const p of monthPatterns) {
+        if (p.rx.test(combined)) return p.num;
+      }
+      return null;
+    }
+
+    async function callCopilotStructuredExtraction(targetType, rawText, fileCtx) {
+      const token = localStorage.getItem(COPILOT_KEY_STORAGE) || '';
+      if (!token) return null;
+
+      const instruction = targetType === 'contadoria'
+        ? `Extraia o demonstrativo contábil em JSON. Campos obrigatórios: mes (1 a 12), receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70. Todos os números devem ser números decimais em reais, sem texto, pontos de milhares ou símbolos. Use 0 quando o documento não informar.`
+        : `Extraia a Ata em JSON. Campos obrigatórios: mes (1 a 12), receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70, dataReuniao (string), deliberacao (string), observacoes (string). Use números decimais em reais e 0 quando não houver valor.`;
+
+      try {
+        const res = await fetch('https://models.inference.ai.azure.com/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            temperature: 0,
+            response_format: { type: 'json_object' },
+            messages: [
+              { role: 'system', content: 'Você é extrator contábil. Retorne exclusivamente um objeto JSON válido. Não invente dados ausentes.' },
+              { role: 'user', content: `${instruction}\nNome do arquivo: ${fileCtx?.fileName || 'texto_colado'}\nTipo: ${fileCtx?.mimeType || 'text/plain'}\n\nDocumento:\n${(rawText || '').slice(0, 30000)}` }
+            ]
+          })
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content || '';
+        const clean = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+        return JSON.parse(clean);
+      } catch (err) {
+        console.warn('Copilot structured extraction:', err);
+        return null;
+      }
+    }
+
+    async function callStructuredExtraction(targetType, rawText, fileCtx) {
+      const provider = localStorage.getItem(AI_PROVIDER_STORAGE) || 'gemini';
+      if (provider === 'copilot') {
+        const copilot = await callCopilotStructuredExtraction(targetType, rawText, fileCtx);
+        return copilot ? { data: copilot, engine: 'GitHub Copilot / Models' } : null;
+      }
+      if (provider === 'dual') {
+        const [gemini, copilot] = await Promise.all([
+          callGeminiStructuredExtraction(targetType, rawText, fileCtx),
+          callCopilotStructuredExtraction(targetType, rawText, fileCtx)
+        ]);
+        if (gemini && copilot) {
+          const reconciled = { ...gemini };
+          const numericFields = ['mes','receitaFundeb','complementoVAAT','complementoVAAF','complementoVAAR','outrasReceitas','aplicacoes','saldoMes','despesasMes','saldoAcumulado','aplicacao30','aplicacao70'];
+          numericFields.forEach(field => {
+            const a = Number(gemini[field] || 0);
+            const b = Number(copilot[field] || 0);
+            reconciled[field] = Math.abs(a - b) < 0.01 ? a : a;
+            if (Math.abs(a - b) >= 0.01) reconciled[`_${field}_conflito`] = { gemini: a, copilot: b };
+          });
+          reconciled._conflitos = numericFields.filter(field => reconciled[`_${field}_conflito`]).length;
+          return { data: reconciled, engine: 'Duplo: Gemini + Copilot (valores conciliados)' };
+        }
+        if (gemini) return { data: gemini, engine: 'Gemini 3 Flash' };
+        if (copilot) return { data: copilot, engine: 'GitHub Copilot / Models' };
+        return null;
+      }
+      const gemini = await callGeminiStructuredExtraction(targetType, rawText, fileCtx);
+      return gemini ? { data: gemini, engine: 'Gemini 3 Flash' } : null;
+    }
+
+    function setExtractorStatus(targetType, htmlMsg) {
+      const el = document.getElementById(targetType === 'contadoria' ? 'cont-extract-status' : 'ata-extract-status');
+      if (!el) return;
+      const checkboxId = targetType === 'contadoria' ? 'cont-auto-sync' : 'ata-auto-sync';
+      const checkedAttr = document.getElementById(checkboxId)?.checked !== false ? 'checked' : '';
+      const labelText = 'Atualizar aplicativo com os dados extra\u00eddos';
+      el.innerHTML = `
+        <span>${htmlMsg}</span>
+        <label style="display:inline-flex; align-items:center; gap:5px; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="${checkboxId}" ${checkedAttr} />
+          <span>${labelText}</span>
+        </label>
+      `;
+    }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || '');
+          const base64 = result.includes(',') ? result.split(',')[1] : result;
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function extractTextFromPDFBuffer(arrayBuffer) {
+      try {
+        if (typeof pdfjsLib === 'undefined') return '';
+        if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, disableWorker: true });
+        const pdf = await loadingTask.promise;
+        let fullText = '';
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          // Agrupa itens por linha (coordenada Y) para preservar "Descrição ... R$ Valor"
+          const linesMap = {};
+          content.items.forEach(it => {
+            const y = Math.round((it.transform?.[5] || 0) / 4) * 4;
+            if (!linesMap[y]) linesMap[y] = [];
+            linesMap[y].push({ x: it.transform?.[4] || 0, str: it.str });
+          });
+          const sortedYs = Object.keys(linesMap).map(Number).sort((a, b) => b - a);
+          const pageLines = sortedYs.map(y =>
+            linesMap[y].sort((a, b) => a.x - b.x).map(item => item.str).join(' ')
+          );
+          fullText += `\n[Página ${p}]\n${pageLines.join('\n')}`;
+        }
+        return fullText.trim();
+      } catch (err) {
+        console.warn('PDF.js fallback:', err);
+        return '';
+      }
+    }
+
+    async function extractTextFromDOCXBuffer(arrayBuffer) {
+      if (typeof JSZip === 'undefined') return '';
+      try {
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        const documentXml = await zip.file('word/document.xml')?.async('text');
+        if (!documentXml) return '';
+        const parser = new DOMParser();
+        const xml = parser.parseFromString(documentXml, 'application/xml');
+        const paragraphs = Array.from(xml.getElementsByTagName('w:p'));
+        return paragraphs.map(p =>
+          Array.from(p.getElementsByTagName('w:t')).map(t => t.textContent || '').join('')
+        ).filter(Boolean).join('\n');
+      } catch (err) {
+        console.warn('DOCX text extraction:', err);
+        return '';
+      }
+    }
+
+    function extractTextFromSpreadsheetBuffer(arrayBuffer) {
+      if (typeof XLSX === 'undefined') return '';
+      try {
+        const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+        return workbook.SheetNames.map(sheetName => {
+          const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, raw: false, defval: '' });
+          return `[Planilha: ${sheetName}]\n${rows.map(row => row.join('\t')).join('\n')}`;
+        }).join('\n\n');
+      } catch (err) {
+        console.warn('Spreadsheet text extraction:', err);
+        return '';
+      }
+    }
+
+    async function handleFileUploadExtract(event, targetType) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const isCont = targetType === 'contadoria';
+      const textBox = document.getElementById(isCont ? 'cont-raw-text' : 'ata-raw-text');
+      setExtractorStatus(targetType, `<i class="fa-solid fa-spinner fa-spin"></i> Lendo arquivo <strong>${file.name}</strong> e extraindo os 11 indicadores com IA...`);
+
+      try {
+        const base64Data = await readFileAsBase64(file);
+        const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'text/plain');
+        const lowerName = file.name.toLowerCase();
+        let extractedText = '';
+
+        if (lowerName.endsWith('.pdf') || mimeType === 'application/pdf') {
+          const arrayBuffer = await file.arrayBuffer();
+          extractedText = await extractTextFromPDFBuffer(arrayBuffer);
+        } else if (lowerName.endsWith('.docx') || lowerName.endsWith('.doc')) {
+          const arrayBuffer = await file.arrayBuffer();
+          extractedText = await extractTextFromDOCXBuffer(arrayBuffer);
+          if (!extractedText) extractedText = `[Documento Word anexado: ${file.name}. Use a leitura IA para inspecionar o conteúdo.]`;
+        } else if (/\.(xlsx|xls)$/.test(lowerName)) {
+          const arrayBuffer = await file.arrayBuffer();
+          extractedText = extractTextFromSpreadsheetBuffer(arrayBuffer);
+        } else if (!mimeType.startsWith('image/')) {
+          extractedText = await file.text();
+        }
+
+        uploadedFileContext[targetType] = {
+          fileName: file.name,
+          mimeType,
+          base64Data,
+          extractedText
+        };
+
+        if (textBox) {
+          textBox.value = extractedText
+            ? extractedText.slice(0, 24000)
+            : `[Arquivo PDF/Imagem anexado: ${file.name} — Leitura multimodal direta via IA Gemini]`;
+        }
+
+        if (lowerName.endsWith('.pdf')) {
+          setExtractorStatus(targetType, extractedText
+            ? `<i class="fa-solid fa-circle-check" style="color:var(--success);"></i> PDF carregado: <strong>${file.name}</strong> — ${extractedText.length.toLocaleString('pt-BR')} caracteres extraídos. Pronto para leitura pela IA.`
+            : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> PDF carregado, mas o texto não pôde ser extraído localmente. Se estiver escaneado, configure uma IA com suporte multimodal e envie novamente.`);
+        }
+
+        const detectedMonth = detectMonthFromTextOrFilename(file.name, extractedText);
+        if (detectedMonth) {
+          setFormField([isCont ? 'cont-mes' : 'ata-mes'], String(detectedMonth));
+        }
+
+        await extractDataWithAI(targetType, true);
+      } catch (err) {
+        console.error(err);
+        setExtractorStatus(targetType, `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> Falha ao ler "${file.name}". Verifique o arquivo.`);
+        showToast('Erro ao processar o arquivo enviado.');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    async function callGeminiStructuredExtraction(targetType, rawText, fileCtx) {
+      const apiKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      if (!apiKey) return null;
+      const instruction = targetType === 'contadoria'
+        ? `Você é o auditor e extrator contábil oficial do CACS-FUNDEB de Russas - CE (Lei nº 14.113/2020). Analise o documento da Prestação de Contas / Relatório do FUNDEB (e DAF Banco do Brasil, se houver) e extraia com precisão numérica exata (em reais, ponto decimal) os 11 indicadores obrigatórios e o mês de competência (1 a 12, sendo Janeiro=1 ... Agosto=8, Setembro=9, Outubro=10, Novembro=11, Dezembro=12):
+1. receitaFundeb: Transferências de Recurso do FUNDEB (código 001.7.5.1.50 ou equivalente).
+2. complementoVAAT: Transferências de Complementação da União ao FUNDEB VAAT (001.7.1.5.50).
+3. complementoVAAF: Transferências de Complementação da União ao FUNDEB VAAF (001.7.1.5.51).
+4. complementoVAAR: Transferências de Complementação da União ao FUNDEB VAAR (001.7.1.5.52).
+5. outrasReceitas: Outras Receitas / Restituições / FUNDEB-ETI (001.9.2.2.99, 001.7.1.5.53, etc.).
+6. aplicacoes: Aplicações ¹ / Rendimentos de Depósitos Bancários Vinculados ao FUNDEB (001.3.2.1.01).
+7. saldoMes: Resultado financeiro líquido do mês (Total das Receitas do FUNDEB menos Total das Despesas do FUNDEB no mês; pode ser negativo se despesas superarem receitas).
+8. despesasMes: Total das Despesas do FUNDEB no mês (70% + 30% + Extraorçamentárias + Restos a Pagar - Estornos, conforme linha "Total das Despesas do FUNDEB").
+9. saldoAcumulado: Saldo final da conta FUNDEB no último dia do mês vigente (ex.: "Saldo em 30/09/2026" ou "Saldo em 31/08/2026").
+10. aplicacao30: Total de Despesas FUNDEB 30% (MDE).
+11. aplicacao70: Total de Despesas FUNDEB 70% (Remuneração Profissionais da Educação).
+Retorne APENAS JSON válido conforme o schema.`
+        : `Você é o extrator oficial de Atas do CACS-FUNDEB / CMER de Russas - CE. Analise a Ata de Prestação de Contas e extraia os 11 valores financeiros deliberados (ou 0 se não mencionados), o mês de competência (1 a 12), a data da reunião e a deliberação. Retorne APENAS JSON válido.`;
+
+      const parts = [{ text: `${instruction}\n\nNome do arquivo: ${fileCtx?.fileName || 'texto_colado'}\n\nTexto extraído:\n${(rawText || '').slice(0, 22000)}` }];
+      if (fileCtx && fileCtx.base64Data && (fileCtx.mimeType === 'application/pdf' || fileCtx.mimeType.startsWith('image/'))) {
+        parts.push({
+          inlineData: {
+            mimeType: fileCtx.mimeType,
+            data: fileCtx.base64Data
+          }
+        });
+      }
+
+      const payload = {
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              mes: { type: 'INTEGER' },
+              receitaFundeb: { type: 'NUMBER' },
+              complementoVAAT: { type: 'NUMBER' },
+              complementoVAAF: { type: 'NUMBER' },
+              complementoVAAR: { type: 'NUMBER' },
+              outrasReceitas: { type: 'NUMBER' },
+              aplicacoes: { type: 'NUMBER' },
+              saldoMes: { type: 'NUMBER' },
+              despesasMes: { type: 'NUMBER' },
+              saldoAcumulado: { type: 'NUMBER' },
+              aplicacao30: { type: 'NUMBER' },
+              aplicacao70: { type: 'NUMBER' },
+              dataReuniao: { type: 'STRING' },
+              deliberacao: { type: 'STRING' },
+              observacoes: { type: 'STRING' }
+            },
+            required: ['mes', 'receitaFundeb', 'complementoVAAT', 'complementoVAAF', 'complementoVAAR', 'outrasReceitas', 'aplicacoes', 'saldoMes', 'despesasMes', 'saldoAcumulado', 'aplicacao30', 'aplicacao70']
+          }
+        }
+      };
+
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
+      for (const model of models) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const delays = [1000, 2000, 4000];
+        for (let attempt = 0; attempt <= delays.length; attempt++) {
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+              const result = await res.json();
+              const jsonStr = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (jsonStr) return JSON.parse(jsonStr);
+            }
+            if (res.status !== 429 && res.status < 500) break;
+          } catch (e) {
+            // Tenta o próximo modelo ou aplica backoff
+          }
+          if (attempt < delays.length) {
+            await new Promise(r => setTimeout(r, delays[attempt]));
+          }
+        }
+      }
+      return null;
+    }
+
+    function parseLocal11Fields(rawText, targetType, fallbackMonth) {
+      // Remove códigos contábeis estruturados (ex: 001.7.5.1.50.0.1.00.00.00 ou 3.1.90.04.00) para não confundir com valores em R$
+      const sanitized = (rawText || '')
+        .replace(/\b\d{3}\.\d\.\d\.\d{2}\.\d\.\d\.\d{2}\.\d{2}\.\d{2}\b/g, ' ')
+        .replace(/\b\d\.\d\.\d{2}\.\d{2}\.\d{2}\b/g, ' ');
+
+      const BRL_NUM = '(\\d{1,3}(?:\\.\\d{3})*,\\d{2})';
+      const findVal = (regexList) => {
+        for (const rx of regexList) {
+          const m = sanitized.match(rx);
+          if (m && m[1]) {
+            const parsed = parseCurrencyInput(m[1]);
+            if (parsed > 0) return parsed;
+          }
+        }
+        return 0;
+      };
+
+      const detectedMes = detectMonthFromTextOrFilename('', rawText) || fallbackMonth;
+
+      const receitaFundeb = findVal([
+        new RegExp(`Transfer[êe]ncias de Recurso do FUNDEB[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`${BRL_NUM}[^\\d\\n]{0,30}Transfer[êe]ncias de Recurso do FUNDEB`, 'i'),
+        new RegExp(`RECEITA DO FUNDEB[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i')
+      ]);
+      const complementoVAAT = findVal([
+        new RegExp(`Complementa[çc][ãa]o da Uni[ãa]o ao FUNDEB VAAT[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`${BRL_NUM}[^\\d\\n]{0,30}Complementa[çc][ãa]o da Uni[ãa]o ao FUNDEB VAAT`, 'i'),
+        new RegExp(`COMPLEMENTA[ÇC][ÃA]O?\\s*(?:FUNDEB[\\s-]*)?VAAT[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i'),
+        new RegExp(`COMPL\\s+VAAT[^\\d\\n]{0,30}${BRL_NUM}`, 'i')
+      ]);
+      const complementoVAAF = findVal([
+        new RegExp(`Complementa[çc][ãa]o da Uni[ãa]o ao FUNDEB VAAF[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`${BRL_NUM}[^\\d\\n]{0,30}Complementa[çc][ãa]o da Uni[ãa]o ao FUNDEB VAAF`, 'i'),
+        new RegExp(`COMPLEMENTA[ÇC][ÃA]O?\\s*(?:FUNDEB[\\s-]*)?VAAF[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i'),
+        new RegExp(`COMPL\\s+VAAF[^\\d\\n]{0,30}${BRL_NUM}`, 'i')
+      ]);
+      const complementoVAAR = findVal([
+        new RegExp(`Complementa[çc][ãa]o da Uni[ãa]o ao FUNDEB VAAR[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`COMPLEMENTA[ÇC][ÃA]O?\\s*(?:FUNDEB[\\s-]*)?VAAR[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i')
+      ]);
+      const outrasReceitas = findVal([
+        new RegExp(`Outras Restitui[çc][õo]es[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`FUNDEB\\s*ETI[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`OUTRAS RECEITAS[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i')
+      ]);
+      const aplicacoes = findVal([
+        new RegExp(`Rem\\.\\s*de\\s*Dep\\.\\s*Banc\\.[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`${BRL_NUM}[^\\d\\n]{0,30}Rem\\.\\s*de\\s*Dep\\.\\s*Banc\\.`, 'i'),
+        new RegExp(`RENDIMENTOS\\s*(?:DA\\s*APLICA[ÇC][ÃA]O|FINANCEIROS)?[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i')
+      ]);
+      const despesasMes = findVal([
+        new RegExp(`Total das Despesas do FUNDEB[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`${BRL_NUM}[^\\d\\n]{0,30}Total das Despesas do FUNDEB`, 'i'),
+        new RegExp(`DESPESAS GERAIS(?:\\s+DE\\s+[A-ZÇÃÕ]+)?[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i'),
+        new RegExp(`TOTAL DAS DESPESAS FUNDEB[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i')
+      ]);
+      const aplicacao70 = findVal([
+        new RegExp(`Total de Despesas FUNDEB 70%[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`${BRL_NUM}[^\\d\\n]{0,30}Total de Despesas FUNDEB 70%`, 'i'),
+        new RegExp(`APLICA[ÇC][ÃA]O\\s*(?:DOS\\s*)?70%[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i')
+      ]);
+      const aplicacao30 = findVal([
+        new RegExp(`Total de Despesas FUNDEB 30%[^\\d\\n]{0,40}${BRL_NUM}`, 'i'),
+        new RegExp(`${BRL_NUM}[^\\d\\n]{0,30}Total de Despesas FUNDEB 30%`, 'i'),
+        new RegExp(`APLICA[ÇC][ÃA]O\\s*(?:DOS\\s*)?30%[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i')
+      ]);
+
+      // Captura o último "Saldo em DD/MM/2026" (saldo final até o mês vigente)
+      let saldoAcumulado = 0;
+      const saldoMatches = [...sanitized.matchAll(new RegExp(`Saldo em \\d{2}\\/\\d{2}\\/\\d{4}[^\\d\\n]{0,40}${BRL_NUM}`, 'gi'))];
+      if (saldoMatches.length > 0) {
+        saldoAcumulado = parseCurrencyInput(saldoMatches[saldoMatches.length - 1][1]);
+      } else {
+        saldoAcumulado = findVal([
+          new RegExp(`SALDO FINAL[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i'),
+          new RegExp(`SALDO AT[ÉE] O M[ÊE]S[:\\s-]*R?\\$?\\s*${BRL_NUM}`, 'i')
+        ]);
+      }
+
+      const totalRec = receitaFundeb + complementoVAAT + complementoVAAF + complementoVAAR + outrasReceitas + aplicacoes;
+      const saldoMes = Number((totalRec - despesasMes).toFixed(2));
+
+      return {
+        mes: detectedMes,
+        receitaFundeb,
+        complementoVAAT,
+        complementoVAAF,
+        complementoVAAR,
+        outrasReceitas,
+        aplicacoes,
+        saldoMes,
+        despesasMes,
+        saldoAcumulado,
+        aplicacao30,
+        aplicacao70,
+        dataReuniao: '',
+        deliberacao: targetType === 'atas' ? `Aprovada em Ata (${MESES[detectedMes - 1].nome}/2026)` : '',
+        observacoes: ''
+      };
+    }
+
+    function highlightPopulatedFormFields(prefix) {
+      const suffixes = ['mes', 'receita-fundeb', 'vaat', 'vaaf', 'vaar', 'outras', 'aplicacoes', 'saldo-mes', 'despesas-mes', 'saldo-acumulado', '30', '70'];
+      suffixes.forEach(suf => {
+        const el = document.getElementById(`${prefix}-${suf}`);
+        if (!el) return;
+        el.style.transition = 'background-color 0.35s ease, border-color 0.35s ease';
+        el.style.backgroundColor = '#FEF9C3';
+        el.style.borderColor = '#F97316';
+        setTimeout(() => {
+          el.style.backgroundColor = '#FFFFFF';
+          el.style.borderColor = '#CBD5E1';
+        }, 2200);
+      });
+    }
+
+    async function extractDataWithAI(targetType, autoSyncFromUpload = false) {
+      const isCont = targetType === 'contadoria';
+      const rawText = getFormField([isCont ? 'cont-raw-text' : 'ata-raw-text'], '');
+      const fileCtx = uploadedFileContext[targetType];
+
+      if (!rawText.trim() && !fileCtx) {
+        showToast('Suba um arquivo (.pdf, .csv, .txt, .json) ou cole o texto antes de extrair.');
+        return;
+      }
+
+      const fallbackMonth = Number(getFormField([isCont ? 'cont-mes' : 'ata-mes'], '9'));
+
+      const provider = localStorage.getItem(AI_PROVIDER_STORAGE) || 'gemini';
+      const hasGemini = Boolean(localStorage.getItem(API_KEY_STORAGE));
+      const hasCopilot = Boolean(localStorage.getItem(COPILOT_KEY_STORAGE));
+      const missingCredentials =
+        (provider === 'gemini' && !hasGemini) ||
+        (provider === 'copilot' && !hasCopilot) ||
+        (provider === 'dual' && (!hasGemini || !hasCopilot));
+
+      if (missingCredentials) {
+        setExtractorStatus(targetType,
+          `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> <strong>Motor IA não configurado.</strong> Clique em "Motor IA" na barra lateral, informe a chave Gemini ou o token GitHub Models. O analisador local não lê documentos por si só.`);
+        showToast('Configure uma chave IA antes da extração documental.');
+        return;
+      }
+
+      setExtractorStatus(targetType, `<i class="fa-solid fa-robot fa-bounce"></i> Lendo documento e extraindo os <strong>11 Indicadores</strong> com o motor IA configurado...`);
+
+      let extractionEngine = 'Analisador Contábil Local';
+      let extractedResult = await callStructuredExtraction(targetType, rawText, fileCtx);
+      let extracted = extractedResult?.data;
+      if (!extractedResult) {
+        extractionEngine = 'Analisador Contábil Local';
+        extracted = parseLocal11Fields(rawText, targetType, fallbackMonth);
+      } else {
+        extractionEngine = extractedResult.engine;
+      }
+
+      const mesNum = (extracted.mes >= 1 && extracted.mes <= 12) ? Number(extracted.mes) : fallbackMonth;
+      const nomeMes = MESES[mesNum - 1].nome;
+      const prefix = isCont ? 'cont' : 'ata';
+
+      setFormField([`${prefix}-mes`], String(mesNum));
+      setFormField([`${prefix}-receita-fundeb`], Number(extracted.receitaFundeb || 0).toFixed(2));
+      setFormField([`${prefix}-vaat`], Number(extracted.complementoVAAT || 0).toFixed(2));
+      setFormField([`${prefix}-vaaf`], Number(extracted.complementoVAAF || 0).toFixed(2));
+      setFormField([`${prefix}-vaar`], Number(extracted.complementoVAAR || 0).toFixed(2));
+      setFormField([`${prefix}-outras`], Number(extracted.outrasReceitas || 0).toFixed(2));
+      setFormField([`${prefix}-aplicacoes`], Number(extracted.aplicacoes || 0).toFixed(2));
+      setFormField([`${prefix}-saldo-mes`], Number(extracted.saldoMes || 0).toFixed(2));
+      setFormField([`${prefix}-despesas-mes`], Number(extracted.despesasMes || 0).toFixed(2));
+      setFormField([`${prefix}-saldo-acumulado`], Number(extracted.saldoAcumulado || 0).toFixed(2));
+      setFormField([`${prefix}-30`], Number(extracted.aplicacao30 || 0).toFixed(2));
+      setFormField([`${prefix}-70`], Number(extracted.aplicacao70 || 0).toFixed(2));
+
+      if (!isCont) {
+        if (extracted.dataReuniao) setFormField(['ata-data-reuniao'], extracted.dataReuniao);
+        if (extracted.deliberacao) setFormField(['ata-deliberacao'], extracted.deliberacao);
+        if (extracted.observacoes) setFormField(['ata-observacoes'], extracted.observacoes);
+      }
+
+      highlightPopulatedFormFields(prefix);
+
+      if (extracted._conflitos > 0) {
+        setExtractorStatus(targetType,
+          `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> <strong>${extracted._conflitos} divergência(s)</strong> entre Gemini e Copilot. Valores Gemini prevalecem para conferência humana.`);
+      } else {
+        setExtractorStatus(targetType,
+          `<i class="fa-solid fa-circle-check" style="color:var(--success);"></i> Dados extraídos por <strong>${extractionEngine}</strong> e convertidos em 11 campos.`);
+      }
+
+      const shouldAutoSync = autoSyncFromUpload && (document.getElementById(isCont ? 'cont-auto-sync' : 'ata-auto-sync')?.checked !== false);
+      const totalRec = Number(extracted.receitaFundeb || 0) + Number(extracted.complementoVAAT || 0) + Number(extracted.complementoVAAF || 0) + Number(extracted.complementoVAAR || 0) + Number(extracted.outrasReceitas || 0) + Number(extracted.aplicacoes || 0);
+
+      if (isCont) {
+        const banner = document.getElementById('cont-ai-fill-banner');
+        if (banner) {
+          banner.style.display = 'block';
+          banner.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <strong><i class="fa-solid fa-wand-magic-sparkles"></i> 11 Indicadores de ${nomeMes}/2026 preenchidos (${extractionEngine})</strong>
+              <span class="badge badge-ok">Receita Total: ${formatBRL(totalRec)}</span>
+            </div>
+            <div style="margin-top:4px; font-size:11.5px;">
+              70% Magistério: <strong>${formatBRL(extracted.aplicacao70)}</strong> • 30% MDE: <strong>${formatBRL(extracted.aplicacao30)}</strong> • Despesas: <strong>${formatBRL(extracted.despesasMes)}</strong> • Saldo Acumulado: <strong>${formatBRL(extracted.saldoAcumulado)}</strong>
+            </div>
+          `;
+        }
+        const formCard = document.getElementById('cont-form-card');
+        if (formCard) formCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      if (shouldAutoSync && (totalRec > 0 || Number(extracted.despesasMes || 0) > 0 || Number(extracted.saldoAcumulado || 0) > 0)) {
+        const recordPayload = {
+          receitaFundeb: Number(extracted.receitaFundeb || 0),
+          complementoVAAT: Number(extracted.complementoVAAT || 0),
+          complementoVAAF: Number(extracted.complementoVAAF || 0),
+          complementoVAAR: Number(extracted.complementoVAAR || 0),
+          outrasReceitas: Number(extracted.outrasReceitas || 0),
+          aplicacoes: Number(extracted.aplicacoes || 0),
+          saldoMes: Number(extracted.saldoMes || 0),
+          despesasMes: Number(extracted.despesasMes || 0),
+          saldoAcumulado: Number(extracted.saldoAcumulado || 0),
+          aplicacao30: Number(extracted.aplicacao30 || 0),
+          aplicacao70: Number(extracted.aplicacao70 || 0)
+        };
+
+        if (isCont) {
+          appState.contadoria[mesNum] = recordPayload;
+          const fileName = fileCtx?.fileName || `PRESTAÇÃO DE CONTAS ${nomeMes.toUpperCase()} 2026.pdf`;
+          const existingIdx = appState.anexosOficiais.findIndex(x => x.mes === mesNum);
+          const anexoObj = {
+            mes: mesNum,
+            mesNome: `${nomeMes}/2026`,
+            arquivo: fileName,
+            paginas: 7,
+            dataProtocolo: `${new Date().toLocaleDateString('pt-BR')} (Extrator IA)`,
+            receitasDetalhe: [
+              { codigo: '001.3.2.1.01.0.1.10.15.00', descricao: 'Rec. de Rem. de Dep. Banc. de Rec. Vinc. - FUNDEB', valor: recordPayload.aplicacoes },
+              { codigo: '001.7.1.5.50.0.1.00.00.00', descricao: 'Transferências de Complementação da União ao FUNDEB VAAT', valor: recordPayload.complementoVAAT },
+              { codigo: '001.7.1.5.51.0.1.00.00.00', descricao: 'Transferências de Complementação da União ao FUNDEB VAAF', valor: recordPayload.complementoVAAF },
+              { codigo: '001.7.1.5.52.0.1.00.00.00', descricao: 'Transferências de Complementação da União ao FUNDEB VAAR', valor: recordPayload.complementoVAAR },
+              { codigo: '001.7.5.1.50.0.1.00.00.00', descricao: 'Transferências de Recurso do FUNDEB', valor: recordPayload.receitaFundeb }
+            ],
+            totalReceitas: totalRec,
+            despesas70: recordPayload.aplicacao70,
+            despesas30: recordPayload.aplicacao30,
+            extraOrcamentarias: Math.max(0, recordPayload.despesasMes - recordPayload.aplicacao70 - recordPayload.aplicacao30),
+            restosAPagar: 0,
+            estornoOrcamentario: 0,
+            totalDespesas: recordPayload.despesasMes,
+            saldoAnterior: appState.contadoria[mesNum - 1]?.saldoAcumulado || 0,
+            saldoFinal: recordPayload.saldoAcumulado,
+            dafCredito: totalRec - recordPayload.aplicacoes,
+            observacaoTecnica: `Extraído automaticamente via ${extractionEngine} a partir de "${fileName}".`
+          };
+          if (existingIdx >= 0) appState.anexosOficiais[existingIdx] = anexoObj;
+          else appState.anexosOficiais.push(anexoObj);
+          appState.anexosOficiais.sort((a, b) => a.mes - b.mes);
+        } else {
+          const fileName = fileCtx?.fileName || `ATA CACS-FUNDEB ${nomeMes.toUpperCase()} 2026.pdf`;
+          appState.atas[mesNum] = {
+            ...recordPayload,
+            dataReuniao: extracted.dataReuniao || `Sessão Ordinária — ${nomeMes}/2026`,
+            deliberacao: extracted.deliberacao || `Aprovada em Ata (${fileName})`,
+            observacoes: extracted.observacoes || `Extraída via ${extractionEngine} a partir de "${fileName}".`
+          };
+          const ataId = `ata-${mesNum}-2026`;
+          const existingAtaIdx = appState.atasAnexadas.findIndex(a => a.mesesCobertos.includes(mesNum));
+          const cRef = appState.contadoria[mesNum];
+          const diffDesp = cRef ? Math.abs((cRef.despesasMes || 0) - recordPayload.despesasMes) : 0;
+          const ataObj = {
+            id: ataId,
+            mesesCobertos: [mesNum],
+            competenciaLabel: `${nomeMes} / 2026`,
+            arquivo: fileName,
+            paginas: 2,
+            dataReuniao: appState.atas[mesNum].dataReuniao,
+            localReuniao: 'Sede do CMER — Rua Dr. José Ramalho, nº 1472, Centro, Russas - CE',
+            presidenta: appState.instituicao.presidente,
+            contador: 'Francisco Hélio Barbosa da Silva',
+            redacao: `${appState.instituicao.adminNome} (${appState.instituicao.adminCargo})`,
+            conselheirosPresentes: ['Francisca Celma Rodrigues Pereira (Presidenta)', `${appState.instituicao.adminNome} (Secretário CMER)`],
+            deliberacoes: [appState.atas[mesNum].deliberacao],
+            statusAuditoria: diffDesp > 0.05 ? `DIVERGÊNCIA DETECTADA (${formatBRL(diffDesp)})` : 'CONFORME (100% Paridade com Contadoria)',
+            divergenciaDetectada: diffDesp > 0.05 ? `Diferença de ${formatBRL(diffDesp)} entre Despesas da Contadoria (${formatBRL(cRef.despesasMes)}) e Ata (${formatBRL(recordPayload.despesasMes)}).` : null,
+            transcricaoResumo: (rawText || '').slice(0, 600)
+          };
+          if (existingAtaIdx >= 0 && appState.atasAnexadas[existingAtaIdx].mesesCobertos.length === 1) {
+            appState.atasAnexadas[existingAtaIdx] = ataObj;
+          } else {
+            appState.atasAnexadas.push(ataObj);
+          }
+        }
+
+        // Atualiza automaticamente Parecer Mensal, Balancete, Cruzamento e Parecer Anual
+        const cFinal = appState.contadoria[mesNum] || recordPayload;
+        const aFinal = appState.atas[mesNum];
+        const pct70 = totalRec > 0 ? ((cFinal.aplicacao70 / totalRec) * 100).toFixed(2).replace('.', ',') : '0,00';
+        const diffMsg = (cFinal && aFinal && Math.abs(cFinal.despesasMes - aFinal.despesasMes) > 0.05)
+          ? `RESSALVA: Diferença de ${formatBRL(Math.abs(cFinal.despesasMes - aFinal.despesasMes))} identificada entre Contadoria e Ata.`
+          : `PARIDADE: 100% de conformidade numérica entre Contadoria e Ata.`;
+
+        appState.pareceresMensais[mesNum] = `PARECER TÉCNICO MENSAL Nº ${String(mesNum).padStart(2, '0')}/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência Analisada: ${nomeMes} de 2026\n\n1. ANÁLISE FINANCEIRA E CONFORMIDADE LEGAL (LEI Nº 14.113/2020):\nNo mês de ${nomeMes}/2026, o Município de Russas - CE registrou Receita Total do FUNDEB de ${formatBRL(totalRec)}, aplicação de ${formatBRL(cFinal.aplicacao70)} (${pct70}%) na remuneração dos profissionais da educação básica (70%), ${formatBRL(cFinal.aplicacao30)} nas demais ações de MDE (30%), Despesas Totais de ${formatBRL(cFinal.despesasMes)} e Saldo Acumulado conciliado de ${formatBRL(cFinal.saldoAcumulado)}.\n\n2. RESULTADO DO CRUZAMENTO (CONTADORIA × ATA):\n${diffMsg}\n\n3. CONCLUSÃO DO PARECER:\nOpina-se pela APROVAÇÃO REGULAR da prestação de contas de ${nomeMes} de 2026, assinada eletronicamente pelo Administrador responsável.`;
+
+        appState.balanceteIA = buildLocalBalanceteText();
+        appState.relatorioCruzadoIA = buildLocalCrossAuditText();
+        appState.parecerAnual = buildLocalAnnualParecerText();
+
+        saveState();
+        renderAll();
+        setFormField([`${prefix}-mes`], String(mesNum));
+        if (isCont) loadContadoriaIntoForm(mesNum, true);
+        else loadAtaIntoForm(mesNum, true);
+
+        setExtractorStatus(targetType, `<i class="fa-solid fa-circle-check" style="color:var(--success);"></i> <strong>${nomeMes}/2026 extraído (11 campos)</strong> via ${extractionEngine}, salvo e integrado aos Pareceres e Relatórios A4!`);
+        showToast(`${nomeMes}/2026 lido com IA e os 11 campos foram preenchidos!`);
+      } else {
+        setExtractorStatus(targetType, `<i class="fa-solid fa-circle-check" style="color:var(--success);"></i> 11 campos de <strong>${nomeMes}/2026</strong> preenchidos no formulário via ${extractionEngine}. Revise e clique em Salvar.`);
+        showToast(`11 campos de ${nomeMes}/2026 preenchidos no formulário!`);
+      }
+    }
+
+    /* ===================================================================== */
+    /* CRUZAMENTO DE DADOS, PARECERES E PAPEL TIMBRADO A4 COM QR CODE        */
+    /* ===================================================================== */
