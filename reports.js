@@ -652,7 +652,7 @@
       const tableColumnCounts = Array.from(area.querySelectorAll('table')).map(table =>
         Math.max(0, ...Array.from(table.rows).map(row => row.cells.length))
       );
-      const detectedWideContent = tableColumnCounts.some(columnCount => columnCount >= 6);
+      const detectedWideContent = docType === 'balancete' || tableColumnCounts.some(columnCount => columnCount >= 6);
       const orientation = requestedOrientation === 'auto'
         ? (detectedWideContent ? 'landscape' : 'portrait')
         : requestedOrientation;

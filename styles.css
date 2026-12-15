@@ -801,6 +801,10 @@
       text-justify: inter-word;
     }
 
+    .a4-report-body pre {
+      overflow-wrap: anywhere;
+    }
+
     .a4-report-body td,
     .a4-report-body th {
       text-align: initial;
@@ -899,6 +903,7 @@
 
     .a4-table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
       margin: 12px 0;
       font-size: 9pt;
@@ -907,6 +912,7 @@
     .a4-table th, .a4-table td {
       border: 1px solid #94A3B8;
       padding: 6px 8px;
+      overflow-wrap: anywhere;
     }
 
     .a4-table th {

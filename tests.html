@@ -58,6 +58,15 @@
       return visibleQRNodes(app, qrBox).length === 1 || isAccessibleQRFallback(app, qrBox);
     }
 
+    function reportTableFitsPage(doc) {
+      const reportBody = doc.querySelector('.a4-report-body');
+      const table = reportBody?.querySelector('table');
+      if (!reportBody || !table) return false;
+      const bodyRect = reportBody.getBoundingClientRect();
+      const tableRect = table.getBoundingClientRect();
+      return tableRect.left >= bodyRect.left - 1 && tableRect.right <= bodyRect.right + 1;
+    }
+
     frame.addEventListener('load', async () => {
       if (hasRun) return;
       hasRun = true;
@@ -65,6 +74,8 @@
       const doc = app.document;
       const storageKey = 'sig_cacs_fundeb_russas_real_2026_v8';
       const originalState = localStorage.getItem(storageKey);
+      const orientationStorageKey = 'sig_cacs_report_orientation';
+      const originalOrientation = app.localStorage.getItem(orientationStorageKey);
 
       try {
         record('Aplicativo inicializado', typeof app.renderAll === 'function' && typeof app.openAppAIAssistant === 'function');
@@ -112,6 +123,24 @@
         record('Viewport móvel mostra um QR ou fallback acessível', hasSingleVisibleQROrFallback(app, qrBox));
         record('QR e legenda não se sobrepõem na viewport móvel', !rectsOverlap(qrRect, captionRect));
 
+        app.localStorage.setItem(orientationStorageKey, 'landscape');
+        doc.getElementById('report-doc-selector').value = 'dossie_anexos';
+        app.renderA4Preview();
+        record('Tabela do relatório cabe nas margens A4 paisagem no mobile',
+          doc.getElementById('a4-print-area').dataset.orientation === 'landscape' && reportTableFitsPage(doc));
+
+        app.localStorage.setItem(orientationStorageKey, 'auto');
+        doc.getElementById('report-doc-selector').value = 'balancete';
+        app.renderA4Preview();
+        const balanceteText = doc.querySelector('.a4-report-body pre');
+        record('Balancete gera página A4 paisagem e quebra linhas longas',
+          doc.getElementById('a4-print-area').dataset.orientation === 'landscape' &&
+          doc.getElementById('dynamic-print-page-style').textContent.includes('size: A4 landscape') &&
+          app.getComputedStyle(balanceteText).overflowWrap === 'anywhere');
+        app.localStorage.setItem(orientationStorageKey, 'landscape');
+        doc.getElementById('report-doc-selector').value = 'dossie_anexos';
+        app.renderA4Preview();
+
         const modal = doc.getElementById('api-modal');
         app.openApiModal();
         const modalRect = modal.querySelector('.modal-box').getBoundingClientRect();
@@ -136,6 +165,8 @@
         record('QR permanece dentro da folha A4 no desktop', desktopQrRect.left >= desktopSheetRect.left && desktopQrRect.right <= desktopSheetRect.right);
         record('Viewport desktop mostra um QR ou fallback acessível', hasSingleVisibleQROrFallback(app, desktopQrBox));
         record('QR e legenda não se sobrepõem na viewport desktop', !rectsOverlap(desktopQrBoxRect, desktopCaptionRect));
+        record('Tabela do relatório cabe nas margens A4 paisagem no desktop',
+          doc.getElementById('a4-print-area').dataset.orientation === 'landscape' && reportTableFitsPage(doc));
 
         const originalQRCode = app.QRCode;
         app.QRCode = undefined;
@@ -182,6 +213,8 @@
       } finally {
         if (originalState === null) localStorage.removeItem(storageKey);
         else localStorage.setItem(storageKey, originalState);
+        if (originalOrientation === null) app.localStorage.removeItem(orientationStorageKey);
+        else app.localStorage.setItem(orientationStorageKey, originalOrientation);
         frame.src = './index.html?test-cleanup=' + Date.now();
       }
     });
