@@ -169,49 +169,13 @@
       return (h >>> 0).toString(16).toUpperCase().padStart(8, '0');
     }
 
-    function renderDeterministicQRCanvas(container, payloadText) {
-      const canvas = document.createElement('canvas');
-      canvas.width = QR_CANVAS_SIZE;
-      canvas.height = QR_CANVAS_SIZE;
-      canvas.style.width = `${QR_CODE_SIZE}px`;
-      canvas.style.height = `${QR_CODE_SIZE}px`;
-      canvas.style.border = '1px solid #CBD5E1';
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, QR_CANVAS_SIZE, QR_CANVAS_SIZE);
-
-      const offset = (QR_CANVAS_SIZE - QR_GRID_SIZE * QR_MODULE_SIZE) / 2;
-      let seed = 0;
-      for (let i = 0; i < payloadText.length; i++) seed = (seed * 31 + payloadText.charCodeAt(i)) >>> 0;
-
-      const drawFinder = (gx, gy) => {
-        ctx.fillStyle = '#0A2E63';
-        ctx.fillRect(offset + gx * QR_MODULE_SIZE, offset + gy * QR_MODULE_SIZE, QR_FINDER_SIZE * QR_MODULE_SIZE, QR_FINDER_SIZE * QR_MODULE_SIZE);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(offset + (gx + 1) * QR_MODULE_SIZE, offset + (gy + 1) * QR_MODULE_SIZE, 5 * QR_MODULE_SIZE, 5 * QR_MODULE_SIZE);
-        ctx.fillStyle = '#0A2E63';
-        ctx.fillRect(offset + (gx + 2) * QR_MODULE_SIZE, offset + (gy + 2) * QR_MODULE_SIZE, 3 * QR_MODULE_SIZE, 3 * QR_MODULE_SIZE);
-      };
-
-      drawFinder(0, 0);
-      drawFinder(QR_GRID_SIZE - QR_FINDER_SIZE, 0);
-      drawFinder(0, QR_GRID_SIZE - QR_FINDER_SIZE);
-
-      ctx.fillStyle = '#0A2E63';
-      for (let y = 0; y < QR_GRID_SIZE; y++) {
-        for (let x = 0; x < QR_GRID_SIZE; x++) {
-          const finderAreaSize = QR_FINDER_SIZE + 1;
-          const inFinder = (x < finderAreaSize && y < finderAreaSize) ||
-            (x >= QR_GRID_SIZE - finderAreaSize && y < finderAreaSize) ||
-            (x < finderAreaSize && y >= QR_GRID_SIZE - finderAreaSize);
-          if (inFinder) continue;
-          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-          if ((seed & 3) === 0 || (seed & 7) === 1) {
-            ctx.fillRect(offset + x * QR_MODULE_SIZE, offset + y * QR_MODULE_SIZE, QR_MODULE_SIZE, QR_MODULE_SIZE);
-          }
-        }
-      }
-      container.appendChild(canvas);
+    function renderQRFailure(container) {
+      container.replaceChildren();
+      container.classList.add('a4-qr-fallback');
+      container.removeAttribute('aria-label');
+      container.setAttribute('role', 'status');
+      container.setAttribute('aria-live', 'polite');
+      container.textContent = 'QR indisponível. Valide o documento pelo protocolo impresso acima.';
     }
 
     const REPORT_MARGINS_STORAGE = 'sig_cacs_report_margins_mm';
@@ -674,7 +638,7 @@
           </div>
 
           <aside class="a4-qr-card" aria-label="Validação digital do documento">
-            <div id="a4-qr-box" class="a4-qr-box" role="img" aria-label="Código QR de validação do documento"></div>
+            <div id="a4-qr-box" class="a4-qr-box" role="img" aria-label="Código QR de validação pelo protocolo"></div>
             <div class="a4-qr-caption">
               <strong style="color:#0A2E63;">VALIDAÇÃO DIGITAL CMER</strong><br/>
               Protocolo:<br/>
@@ -705,23 +669,30 @@
 
       const qrBox = document.getElementById('a4-qr-box');
       if (qrBox) {
-        qrBox.innerHTML = '';
-        const qrPayload = `${protocol} | ${inst.municipio} | ${inst.adminNome} (${inst.adminCargo}) | ${nowStr}`;
-        try {
-          if (typeof QRCode !== 'undefined') {
+        qrBox.replaceChildren();
+        qrBox.classList.remove('a4-qr-fallback');
+        qrBox.removeAttribute('aria-live');
+        qrBox.setAttribute('role', 'img');
+        qrBox.setAttribute('aria-label', 'Código QR de validação pelo protocolo');
+        if (typeof QRCode === 'undefined') {
+          renderQRFailure(qrBox);
+        } else {
+          try {
             new QRCode(qrBox, {
-              text: qrPayload,
+              text: protocol,
               width: QR_CODE_SIZE,
               height: QR_CODE_SIZE,
               colorDark: '#0A2E63',
               colorLight: '#FFFFFF',
               correctLevel: QRCode.CorrectLevel.M
             });
-          } else {
-            renderDeterministicQRCanvas(qrBox, qrPayload);
+            if (!qrBox.querySelector('canvas, img')) {
+              throw new Error('A biblioteca não produziu uma imagem de QR Code.');
+            }
+          } catch (error) {
+            console.warn('Não foi possível gerar o QR Code; use o protocolo impresso para validação.', error);
+            renderQRFailure(qrBox);
           }
-        } catch (err) {
-          renderDeterministicQRCanvas(qrBox, qrPayload);
         }
       }
     }

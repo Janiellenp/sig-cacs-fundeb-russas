@@ -6,11 +6,7 @@
     const REPORT_MARGIN_DEFAULTS = Object.freeze({ top: 20, right: 15, bottom: 20, left: 15 });
     const REPORT_MARGIN_MIN_MM = 0;
     const REPORT_MARGIN_MAX_MM = 50;
-    const QR_CODE_SIZE = 88;
-    const QR_CANVAS_SIZE = 96;
-    const QR_GRID_SIZE = 21;
-    const QR_MODULE_SIZE = 4;
-    const QR_FINDER_SIZE = 7;
+    const QR_CODE_SIZE = 112;
     const MODAL_FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const modalReturnFocus = new WeakMap();
 

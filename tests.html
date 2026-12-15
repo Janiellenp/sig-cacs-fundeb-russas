@@ -33,6 +33,31 @@
       if (!passed) throw new Error(name);
     }
 
+    function visibleQRNodes(app, qrBox) {
+      return Array.from(qrBox.querySelectorAll('canvas, img')).filter(node => {
+        const style = app.getComputedStyle(node);
+        const rect = node.getBoundingClientRect();
+        return style.display !== 'none' && style.visibility !== 'hidden' &&
+          Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0;
+      });
+    }
+
+    function rectsOverlap(first, second) {
+      return first.left < second.right && first.right > second.left &&
+        first.top < second.bottom && first.bottom > second.top;
+    }
+
+    function isAccessibleQRFallback(app, qrBox) {
+      return qrBox.querySelectorAll('canvas, img').length === 0 &&
+        qrBox.getAttribute('role') === 'status' &&
+        qrBox.getAttribute('aria-live') === 'polite' &&
+        qrBox.textContent.includes('Valide o documento pelo protocolo impresso acima.');
+    }
+
+    function hasSingleVisibleQROrFallback(app, qrBox) {
+      return visibleQRNodes(app, qrBox).length === 1 || isAccessibleQRFallback(app, qrBox);
+    }
+
     frame.addEventListener('load', async () => {
       if (hasRun) return;
       hasRun = true;
@@ -73,15 +98,19 @@
         app.renderA4Preview();
         const qrCard = doc.querySelector('.a4-qr-card');
         const qrBox = doc.getElementById('a4-qr-box');
+        const qrCaption = qrCard.querySelector('.a4-qr-caption');
         const sheet = doc.getElementById('a4-print-area');
         const qrRect = qrBox.getBoundingClientRect();
         const cardRect = qrCard.getBoundingClientRect();
+        const captionRect = qrCaption.getBoundingClientRect();
         const sheetRect = sheet.getBoundingClientRect();
-        const qrContained = qrBox.children.length > 0 &&
+        const qrContained = hasSingleVisibleQROrFallback(app, qrBox) &&
           qrRect.left >= cardRect.left && qrRect.right <= cardRect.right &&
           cardRect.left >= sheetRect.left && cardRect.right <= sheetRect.right;
         record('QR e legenda permanecem dentro da folha A4', qrContained);
         record('Fundo do QR preserva contraste branco', getComputedStyle(qrCard).backgroundColor === 'rgb(255, 255, 255)');
+        record('Viewport móvel mostra um QR ou fallback acessível', hasSingleVisibleQROrFallback(app, qrBox));
+        record('QR e legenda não se sobrepõem na viewport móvel', !rectsOverlap(qrRect, captionRect));
 
         const modal = doc.getElementById('api-modal');
         app.openApiModal();
@@ -97,10 +126,32 @@
         const actionBar = doc.querySelector('.topbar-actions');
         const actionRect = actionBar.getBoundingClientRect();
         const desktopQrCard = doc.querySelector('.a4-qr-card');
+        const desktopQrBox = doc.getElementById('a4-qr-box');
+        const desktopQrCaption = desktopQrCard.querySelector('.a4-qr-caption');
         const desktopQrRect = desktopQrCard.getBoundingClientRect();
+        const desktopQrBoxRect = desktopQrBox.getBoundingClientRect();
+        const desktopCaptionRect = desktopQrCaption.getBoundingClientRect();
         const desktopSheetRect = doc.getElementById('a4-print-area').getBoundingClientRect();
         record('Layout adapta-se à viewport desktop', desktopViewport && actionRect.right <= app.innerWidth + 1);
         record('QR permanece dentro da folha A4 no desktop', desktopQrRect.left >= desktopSheetRect.left && desktopQrRect.right <= desktopSheetRect.right);
+        record('Viewport desktop mostra um QR ou fallback acessível', hasSingleVisibleQROrFallback(app, desktopQrBox));
+        record('QR e legenda não se sobrepõem na viewport desktop', !rectsOverlap(desktopQrBoxRect, desktopCaptionRect));
+
+        const originalQRCode = app.QRCode;
+        app.QRCode = undefined;
+        app.renderA4Preview();
+        const missingLibraryFallback = doc.getElementById('a4-qr-box');
+        record('Biblioteca ausente usa fallback acessível sem QR falso', isAccessibleQRFallback(app, missingLibraryFallback));
+
+        app.QRCode = function (container) {
+          container.appendChild(doc.createElement('canvas'));
+          throw new Error('Falha simulada após saída parcial');
+        };
+        app.renderA4Preview();
+        const partialFailureFallback = doc.getElementById('a4-qr-box');
+        record('Falha parcial limpa a saída e mostra fallback acessível', isAccessibleQRFallback(app, partialFailureFallback));
+        app.QRCode = originalQRCode;
+        app.renderA4Preview();
 
         const originalCreateObjectURL = app.URL.createObjectURL;
         const originalRevokeObjectURL = app.URL.revokeObjectURL;

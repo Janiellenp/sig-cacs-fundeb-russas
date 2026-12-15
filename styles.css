@@ -29,7 +29,7 @@
       --radius-xl: 18px;
       --space-control: 8px;
       --modal-padding: 20px;
-      --qr-code-size: 88px;
+      --qr-code-size: 112px;
       font-family: 'Inter', Arial, sans-serif;
       color: var(--text-main);
       background: var(--bg-page);
@@ -843,7 +843,7 @@
       z-index: 4;
       isolation: isolate;
       display: flex;
-      flex: 0 1 270px;
+      flex: 0 1 320px;
       min-width: min(100%, 250px);
       align-items: center;
       gap: 10px;
@@ -859,13 +859,14 @@
     }
 
     .a4-qr-box {
-      width: var(--qr-code-size);
-      height: var(--qr-code-size);
-      flex: 0 0 var(--qr-code-size);
+      width: calc(var(--qr-code-size) + 30px);
+      height: calc(var(--qr-code-size) + 30px);
+      flex: 0 0 calc(var(--qr-code-size) + 30px);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 1px;
+      box-sizing: border-box;
+      padding: 14px;
       border: 1px solid #CBD5E1;
       background: #FFFFFF;
     }
@@ -883,8 +884,16 @@
       min-width: 0;
       max-width: 155px;
       color: #0F172A;
-      font-size: 7.5pt;
+      font-size: 8pt;
       line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .a4-qr-fallback {
+      color: #7F1D1D;
+      font-size: 8pt;
+      line-height: 1.35;
+      text-align: center;
       overflow-wrap: anywhere;
     }
 
