@@ -45,6 +45,64 @@
       return changed;
     }
 
+    function ensurePendingAtaCard(mesNum) {
+      const month = MESES.find(item => item.num === Number(mesNum));
+      if (!month) return false;
+      if (!Array.isArray(appState.atasAnexadas)) appState.atasAnexadas = [];
+      const hasCard = appState.atasAnexadas.some(ata =>
+        (ata.mesesCobertos || []).some(coveredMonth => Number(coveredMonth) === month.num));
+      if (hasCard) return false;
+      appState.atasAnexadas.push(createPendingAtaAttachment(month.num));
+      appState.atasAnexadas.sort((a, b) => Number(a.mesesCobertos?.[0] || 0) - Number(b.mesesCobertos?.[0] || 0));
+      return true;
+    }
+
+    function ensureAtaCardsForSavedMonths() {
+      return Object.keys(appState.atas || {}).reduce((changed, mesNum) =>
+        ensurePendingAtaCard(Number(mesNum)) || changed, false);
+    }
+
+    function registerAtaUploadCard(mesNum, fileCtx) {
+      const month = MESES.find(item => item.num === Number(mesNum));
+      if (!month || !fileCtx?.fileName) return false;
+      if (!Array.isArray(appState.atasAnexadas)) appState.atasAnexadas = [];
+      let existingIndex = appState.atasAnexadas.findIndex(ata => ata.arquivo === fileCtx.fileName);
+      if (existingIndex < 0) {
+        existingIndex = appState.atasAnexadas.findIndex(ata =>
+          (ata.mesesCobertos || []).length === 1 &&
+          Number(ata.mesesCobertos[0]) === month.num &&
+          (Number(ata.paginas) === 0 || ata.statusDocumento === 'attached'));
+      }
+      const existing = existingIndex >= 0
+        ? appState.atasAnexadas[existingIndex]
+        : createPendingAtaAttachment(month.num);
+      const hasPreviousFile = existing.statusDocumento === 'attached' ||
+        existing.statusDocumento === 'processed' || Number(existing.paginas) > 0;
+      const card = {
+        ...existing,
+        mesesCobertos: existing.mesesCobertos?.length > 1 ? existing.mesesCobertos : [month.num],
+        competenciaLabel: existing.mesesCobertos?.length > 1
+          ? existing.competenciaLabel
+          : `${month.nome} / 2026`,
+        arquivo: fileCtx.fileName,
+        paginas: Number(fileCtx.pageCount) || Number(existing.paginas) || 0,
+        statusDocumento: 'attached',
+        dataReuniao: hasPreviousFile ? existing.dataReuniao : 'Aguardando leitura da Ata anexada',
+        presidenta: existing.presidenta || appState.instituicao.presidente,
+        deliberacoes: hasPreviousFile && existing.deliberacoes?.length
+          ? existing.deliberacoes
+          : ['Arquivo anexado; aguardando leitura e revisão dos dados.'],
+        statusAuditoria: 'ARQUIVO ANEXADO — AGUARDANDO LEITURA/REVISÃO',
+        transcricaoResumo: (fileCtx.extractedText || (hasPreviousFile ? existing.transcricaoResumo : 'Arquivo anexado. Aguardando leitura da Ata.')).slice(0, 600)
+      };
+      if (existingIndex >= 0) appState.atasAnexadas[existingIndex] = card;
+      else appState.atasAnexadas.push(card);
+      appState.atasAnexadas.sort((a, b) => Number(a.mesesCobertos?.[0] || 0) - Number(b.mesesCobertos?.[0] || 0));
+      saveState();
+      renderAll();
+      return true;
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -63,10 +121,11 @@
         appState = getDefaultState();
       }
       const attachmentsMigrated = ensureOfficialPdfAttachmentMonths();
+      const ataCardsMigrated = ensureAtaCardsForSavedMonths();
       if (!appState.balanceteIA) appState.balanceteIA = buildLocalBalanceteText();
       if (!appState.relatorioCruzadoIA) appState.relatorioCruzadoIA = buildLocalCrossAuditText();
       if (!appState.parecerAnual) appState.parecerAnual = buildLocalAnnualParecerText();
-      if (attachmentsMigrated) saveState();
+      if (attachmentsMigrated || ataCardsMigrated) saveState();
     }
 
     function saveState() {
@@ -561,15 +620,21 @@
       const grid = document.getElementById('atas-anexos-grid');
       if (grid) {
         grid.innerHTML = appState.atasAnexadas.map(ata => {
-          const isPending = ata.paginas === 0;
+          const isPending = Number(ata.paginas) === 0 &&
+            ata.statusDocumento !== 'attached' && ata.statusDocumento !== 'processed';
+          const isAwaitingReview = ata.statusDocumento === 'attached';
           const hasDivergence = Boolean(ata.divergenciaDetectada);
-          const borderCol = isPending ? '#CA8A04' : (hasDivergence ? '#DC2626' : '#0F9D58');
-          const badgeCls = isPending ? 'badge-warn' : (hasDivergence ? 'badge-err' : 'badge-ok');
+          const needsReview = isPending || isAwaitingReview;
+          const borderCol = needsReview ? '#CA8A04' : (hasDivergence ? '#DC2626' : '#0F9D58');
+          const badgeCls = needsReview ? 'badge-warn' : (hasDivergence ? 'badge-err' : 'badge-ok');
+          const badgeText = isPending ? 'Pendente PDF' : (isAwaitingReview
+            ? 'Anexada • Revisar'
+            : (hasDivergence ? 'Ressalva R$ 6 Mi' : 'Conforme'));
           return `
-            <div style="border:1px solid var(--border-light); border-left:4px solid ${borderCol}; border-radius:12px; padding:14px; background:#F8FAFC; display:flex; flex-direction:column; gap:8px;">
+            <div class="ata-attachment-card" data-months="${(ata.mesesCobertos || []).map(Number).join(',')}" role="article" aria-label="Ata ${ata.competenciaLabel}" style="border:1px solid var(--border-light); border-left:4px solid ${borderCol}; border-radius:12px; padding:14px; background:#F8FAFC; display:flex; flex-direction:column; gap:8px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                 <strong style="font-size:13px; color:var(--russas-blue-dark);">${ata.competenciaLabel}</strong>
-                <span class="badge ${badgeCls}">${isPending ? 'Pendente PDF' : (hasDivergence ? 'Ressalva R$ 6 Mi' : 'Conforme')}</span>
+                <span class="badge ${badgeCls}">${badgeText}</span>
               </div>
               <div style="font-size:11px; color:var(--text-muted); font-weight:700;">${ata.arquivo}</div>
               <div style="font-size:11.5px; color:var(--text-main);">
@@ -618,24 +683,27 @@
 
     function loadAtaIntoForm(mes, silent = false) {
       const m = Number(mes);
-      const a = appState.atas[m];
-      if (!a) return;
+      const month = MESES[m - 1];
+      if (!month) return;
+      const a = appState.atas[m] || {};
       setFormField(['ata-mes'], String(m));
       setFormField(['ata-data-reuniao'], a.dataReuniao || '');
       setFormField(['ata-deliberacao'], a.deliberacao || '');
-      setFormField(['ata-receita-fundeb'], a.receitaFundeb || 0);
-      setFormField(['ata-vaat'], a.complementoVAAT || 0);
-      setFormField(['ata-vaaf'], a.complementoVAAF || 0);
-      setFormField(['ata-vaar'], a.complementoVAAR || 0);
-      setFormField(['ata-outras'], a.outrasReceitas || 0);
-      setFormField(['ata-aplicacoes'], a.aplicacoes || 0);
-      setFormField(['ata-saldo-mes'], a.saldoMes || 0);
-      setFormField(['ata-despesas-mes'], a.despesasMes || 0);
-      setFormField(['ata-saldo-acumulado'], a.saldoAcumulado || 0);
-      setFormField(['ata-30'], a.aplicacao30 || 0);
-      setFormField(['ata-70'], a.aplicacao70 || 0);
+      setFormField(['ata-receita-fundeb'], a.receitaFundeb ?? '');
+      setFormField(['ata-vaat'], a.complementoVAAT ?? '');
+      setFormField(['ata-vaaf'], a.complementoVAAF ?? '');
+      setFormField(['ata-vaar'], a.complementoVAAR ?? '');
+      setFormField(['ata-outras'], a.outrasReceitas ?? '');
+      setFormField(['ata-aplicacoes'], a.aplicacoes ?? '');
+      setFormField(['ata-saldo-mes'], a.saldoMes ?? '');
+      setFormField(['ata-despesas-mes'], a.despesasMes ?? '');
+      setFormField(['ata-saldo-acumulado'], a.saldoAcumulado ?? '');
+      setFormField(['ata-30'], a.aplicacao30 ?? '');
+      setFormField(['ata-70'], a.aplicacao70 ?? '');
       setFormField(['ata-observacoes'], a.observacoes || '');
-      if (!silent) showToast(`Ata de ${MESES[m - 1].nome}/2026 carregada.`);
+      if (!silent) showToast(a.dataReuniao || a.deliberacao
+        ? `Ata de ${month.nome}/2026 carregada.`
+        : `Formulário de ${month.nome}/2026 pronto para cadastro.`);
     }
 
     function saveAtaEntry(e) {
@@ -657,6 +725,18 @@
         aplicacao70: parseCurrencyInput(getFormField(['ata-70'], '0')),
         observacoes: getFormField(['ata-observacoes'], '')
       };
+      ensurePendingAtaCard(m);
+      const attachedCard = appState.atasAnexadas.find(ata =>
+        ata.statusDocumento === 'attached' &&
+        (ata.mesesCobertos || []).length === 1 &&
+        Number(ata.mesesCobertos[0]) === m);
+      if (attachedCard) {
+        attachedCard.statusDocumento = 'processed';
+        attachedCard.dataReuniao = appState.atas[m].dataReuniao || attachedCard.dataReuniao;
+        attachedCard.deliberacoes = appState.atas[m].deliberacao
+          ? [appState.atas[m].deliberacao]
+          : attachedCard.deliberacoes;
+      }
       appState.relatorioCruzadoIA = buildLocalCrossAuditText();
       appState.balanceteIA = buildLocalBalanceteText();
       appState.parecerAnual = buildLocalAnnualParecerText();
@@ -847,7 +927,8 @@
       const pillCont = document.getElementById('pill-cont-count');
       const pillAtas = document.getElementById('pill-atas-count');
       if (pillCont) pillCont.textContent = String(Object.keys(appState.contadoria || {}).length);
-      if (pillAtas) pillAtas.textContent = String((appState.atasAnexadas || []).filter(a => a.paginas > 0).length);
+      if (pillAtas) pillAtas.textContent = String((appState.atasAnexadas || []).filter(a =>
+        Number(a.paginas) > 0 || a.statusDocumento === 'attached' || a.statusDocumento === 'processed').length);
 
       updateSidebarApiLabel();
       renderA4Preview();

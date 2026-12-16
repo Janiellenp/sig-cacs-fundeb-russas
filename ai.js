@@ -217,7 +217,7 @@
 
       const instruction = targetType === 'contadoria'
         ? `Extraia o demonstrativo contábil em JSON. Campos obrigatórios: mes (1 a 12), receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70. Todos os números devem ser números decimais em reais, sem texto, pontos de milhares ou símbolos. Use 0 quando o documento não informar.`
-        : `Extraia a Ata em JSON no formato {"registros":[...]}, com um registro por mês de competência (1 a 12) cujos dados financeiros estejam discriminados. Cada registro deve conter mes, receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70, dataReuniao, deliberacao e observacoes. Use números decimais em reais; não misture nem repita totais consolidados em competências distintas. O mês da reunião não é o mês de competência. Não invente valores e use 0 apenas quando o documento não informar o indicador.`;
+        : `Extraia a Ata em JSON no formato {"registros":[...]}, com um registro por mês de competência (1 a 12) cujos dados financeiros estejam discriminados. Cada registro deve conter mes, receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70, dataReuniao, presidenta, deliberacao e observacoes. Extraia o nome da presidenta quando constar no documento; se ausente, deixe o campo vazio. Use números decimais em reais; não misture nem repita totais consolidados em competências distintas. O mês da reunião não é o mês de competência. Não invente valores e use 0 apenas quando o documento não informar o indicador.`;
 
       try {
         const res = await fetch('https://models.inference.ai.azure.com/chat/completions', {
@@ -451,6 +451,11 @@
           setFormField([isCont ? 'cont-mes' : 'ata-mes'], String(detectedMonth));
         }
 
+        if (!isCont) {
+          const monthForCard = detectedMonth || Number(getFormField(['ata-mes'], '8'));
+          registerAtaUploadCard(monthForCard, uploadedFileContext.atas);
+        }
+
         await extractDataWithAI(targetType, true);
       } catch (err) {
         console.error(err);
@@ -478,7 +483,7 @@
 10. aplicacao30: Total de Despesas FUNDEB 30% (MDE).
 11. aplicacao70: Total de Despesas FUNDEB 70% (Remuneração Profissionais da Educação).
 Retorne APENAS JSON válido conforme o schema.`
-        : `Você é o extrator oficial de Atas do CACS-FUNDEB / CMER de Russas - CE. Analise o documento inteiro e retorne um objeto JSON com "registros", contendo um registro para cada mês de competência (1 a 12) que tenha valores financeiros discriminados. Extraia os 11 indicadores financeiros, a data da reunião, a deliberação e as observações. Em atas consolidadas, separe os valores de cada mês em seu próprio registro, sem somar, dividir ou repetir valores entre meses. A competência é o mês analisado, não a data da reunião (por exemplo, uma reunião em abril pode deliberar sobre janeiro e fevereiro). Não invente dados; use 0 para indicador não informado e retorne registros vazio se não houver competência financeira identificável.`;
+        : `Você é o extrator oficial de Atas do CACS-FUNDEB / CMER de Russas - CE. Analise o documento inteiro e retorne um objeto JSON com "registros", contendo um registro para cada mês de competência (1 a 12) que tenha valores financeiros discriminados. Extraia os 11 indicadores financeiros, a data da reunião, o nome da presidenta quando informado, a deliberação e as observações. Em atas consolidadas, separe os valores de cada mês em seu próprio registro, sem somar, dividir ou repetir valores entre meses. A competência é o mês analisado, não a data da reunião (por exemplo, uma reunião em abril pode deliberar sobre janeiro e fevereiro). Não invente dados; use 0 para indicador não informado e retorne registros vazio se não houver competência financeira identificável.`;
 
       const input = [{
 type: 'text',
@@ -508,6 +513,7 @@ type: 'object',
   aplicacao30: { type: 'number' },
   aplicacao70: { type: 'number' },
   dataReuniao: { type: 'string' },
+  presidenta: { type: 'string' },
   deliberacao: { type: 'string' },
   observacoes: { type: 'string' }
         },
@@ -684,7 +690,7 @@ if (attempt < AI_RETRY_DELAYS_MS.length) {
         .some(field => Number(record[field] || 0) !== 0);
     }
 
-    function syncMultipleAtaRecords(records, fileName, extractionEngine, rawText) {
+    function syncMultipleAtaRecords(records, fileName, extractionEngine, rawText, fileCtx) {
       const monthNumbers = records.map(record => Number(record.mes)).sort((a, b) => a - b);
       const monthNames = monthNumbers.map(month => MESES[month - 1].nome);
 
@@ -750,20 +756,24 @@ if (attempt < AI_RETRY_DELAYS_MS.length) {
         : hasAllComparisons
           ? 'CONFORME (100% Paridade com Contadoria)'
           : 'AGUARDANDO CONFRONTO COM CONTADORIA';
+      const previousDeliberacoes = existing.statusDocumento === 'attached' || Number(existing.paginas) === 0
+        ? []
+        : (existing.deliberacoes || []);
       const deliberacoes = [...new Set([
-        ...(existing.deliberacoes || []),
+        ...previousDeliberacoes,
         ...records.map(record => appState.atas[Number(record.mes)].deliberacao).filter(Boolean)
       ])];
       const ataAttachment = {
         ...existing,
-        id: existing.id || `ata-${monthNumbers.join('-')}-2026`,
+        id: `ata-${monthNumbers.join('-')}-2026`,
         mesesCobertos: monthNumbers,
         competenciaLabel: `${monthNames.join(' e ')} / 2026`,
         arquivo: fileName,
-        paginas: existing.paginas || 2,
+        paginas: Number(fileCtx?.pageCount) || Number(existing.paginas) || 0,
+        statusDocumento: 'processed',
         dataReuniao: records.map(record => record.dataReuniao).find(Boolean) || existing.dataReuniao || '',
         localReuniao: existing.localReuniao || 'Sede do CMER — Rua Dr. José Ramalho, nº 1472, Centro, Russas - CE',
-        presidenta: existing.presidenta || appState.instituicao.presidente,
+        presidenta: records.map(record => record.presidenta).find(Boolean) || existing.presidenta || appState.instituicao.presidente,
         contador: existing.contador || 'Francisco Hélio Barbosa da Silva',
         redacao: existing.redacao || `${appState.instituicao.adminNome} (${appState.instituicao.adminCargo})`,
         conselheirosPresentes: existing.conselheirosPresentes || [
@@ -777,6 +787,12 @@ if (attempt < AI_RETRY_DELAYS_MS.length) {
       };
       if (existingIndex >= 0) appState.atasAnexadas[existingIndex] = ataAttachment;
       else appState.atasAnexadas.push(ataAttachment);
+      const coveredMonths = new Set(monthNumbers);
+      appState.atasAnexadas = appState.atasAnexadas.filter(ata =>
+        ata.id === ataAttachment.id ||
+        !((ata.statusDocumento === 'attached' || (!ata.statusDocumento && Number(ata.paginas) === 0)) &&
+          (ata.mesesCobertos || []).length > 0 &&
+          ata.mesesCobertos.every(month => coveredMonths.has(Number(month)))));
       appState.atasAnexadas.sort((a, b) => (a.mesesCobertos[0] || 0) - (b.mesesCobertos[0] || 0));
 
       appState.balanceteIA = buildLocalBalanceteText();
@@ -945,9 +961,12 @@ if (attempt < AI_RETRY_DELAYS_MS.length) {
             showToast('A Ata consolidada contém registros incompletos; nenhum mês foi salvo.');
             return;
           }
-          const fileName = fileCtx?.fileName ||
+          const matchingAttachment = appState.atasAnexadas.find(ata =>
+            ata.statusDocumento === 'attached' &&
+            (ata.mesesCobertos || []).some(month => records.some(record => Number(record.mes) === Number(month))));
+          const fileName = fileCtx?.fileName || matchingAttachment?.arquivo ||
             `ATA CACS-FUNDEB ${monthNames.join(' E ').toUpperCase()} 2026.pdf`;
-          syncMultipleAtaRecords(records, fileName, extractionEngine, rawText);
+          syncMultipleAtaRecords(records, fileName, extractionEngine, rawText, fileCtx);
         } else {
           setExtractorStatus(targetType,
             `<i class="fa-solid fa-circle-check" style="color:var(--success);"></i> ${records.length} competências identificadas (${monthNames.join(' e ')}/2026). O formulário mostra ${nomeMes}; marque "Atualizar aplicativo com os dados extraídos" para salvar todos os meses em conjunto.`);
@@ -1005,7 +1024,11 @@ if (attempt < AI_RETRY_DELAYS_MS.length) {
           else appState.anexosOficiais.push(anexoObj);
           appState.anexosOficiais.sort((a, b) => a.mes - b.mes);
         } else {
-          const fileName = fileCtx?.fileName || `ATA CACS-FUNDEB ${nomeMes.toUpperCase()} 2026.pdf`;
+          const existingAtaIdx = appState.atasAnexadas.findIndex(a => a.mesesCobertos.includes(mesNum));
+          const existingAta = existingAtaIdx >= 0 ? appState.atasAnexadas[existingAtaIdx] : null;
+          const replaceExistingAta = existingAta?.mesesCobertos?.length === 1;
+          const fileName = fileCtx?.fileName || (replaceExistingAta ? existingAta.arquivo : '') ||
+            `ATA CACS-FUNDEB ${nomeMes.toUpperCase()} 2026.pdf`;
           appState.atas[mesNum] = {
             ...recordPayload,
             dataReuniao: extracted.dataReuniao || `Sessão Ordinária — ${nomeMes}/2026`,
@@ -1013,7 +1036,6 @@ if (attempt < AI_RETRY_DELAYS_MS.length) {
             observacoes: extracted.observacoes || `Extraída via ${extractionEngine} a partir de "${fileName}".`
           };
           const ataId = `ata-${mesNum}-2026`;
-          const existingAtaIdx = appState.atasAnexadas.findIndex(a => a.mesesCobertos.includes(mesNum));
           const cRef = appState.contadoria[mesNum];
           const diffDesp = cRef ? Math.abs((cRef.despesasMes || 0) - recordPayload.despesasMes) : 0;
           const ataObj = {
@@ -1021,10 +1043,11 @@ if (attempt < AI_RETRY_DELAYS_MS.length) {
             mesesCobertos: [mesNum],
             competenciaLabel: `${nomeMes} / 2026`,
             arquivo: fileName,
-            paginas: 2,
+            paginas: Number(fileCtx?.pageCount) || Number(replaceExistingAta ? existingAta.paginas : 0) || 0,
+            statusDocumento: 'processed',
             dataReuniao: appState.atas[mesNum].dataReuniao,
             localReuniao: 'Sede do CMER — Rua Dr. José Ramalho, nº 1472, Centro, Russas - CE',
-            presidenta: appState.instituicao.presidente,
+            presidenta: extracted.presidenta || (replaceExistingAta && existingAta.presidenta) || appState.instituicao.presidente,
             contador: 'Francisco Hélio Barbosa da Silva',
             redacao: `${appState.instituicao.adminNome} (${appState.instituicao.adminCargo})`,
             conselheirosPresentes: ['Francisca Celma Rodrigues Pereira (Presidenta)', `${appState.instituicao.adminNome} (Secretário CMER)`],
@@ -1033,7 +1056,7 @@ if (attempt < AI_RETRY_DELAYS_MS.length) {
             divergenciaDetectada: diffDesp > 0.05 ? `Diferença de ${formatBRL(diffDesp)} entre Despesas da Contadoria (${formatBRL(cRef.despesasMes)}) e Ata (${formatBRL(recordPayload.despesasMes)}).` : null,
             transcricaoResumo: (rawText || '').slice(0, 600)
           };
-          if (existingAtaIdx >= 0 && appState.atasAnexadas[existingAtaIdx].mesesCobertos.length === 1) {
+          if (replaceExistingAta) {
             appState.atasAnexadas[existingAtaIdx] = ataObj;
           } else {
             appState.atasAnexadas.push(ataObj);

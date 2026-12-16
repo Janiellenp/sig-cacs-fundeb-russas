@@ -344,6 +344,31 @@
       }
     ];
 
+    function createPendingAtaAttachment(mesNum, overrides = {}) {
+      const month = MESES.find(item => item.num === Number(mesNum));
+      if (!month) throw new RangeError(`Competência inválida para Ata: ${mesNum}.`);
+      return {
+        id: `ata-${month.sigla.toLowerCase()}-2026-pendente`,
+        mesesCobertos: [month.num],
+        competenciaLabel: `${month.nome} / 2026`,
+        arquivo: `AGUARDANDO ANEXAÇÃO DA ATA DE ${month.nome.toUpperCase()}/2026 (PDF)`,
+        paginas: 0,
+        dataReuniao: 'Aguardando lavratura / envio da Ata da reunião ordinária',
+        localReuniao: 'Sede do CMER — Rua Dr. José Ramalho, nº 1472, Centro, Russas - CE',
+        presidenta: 'Francisca Celma Rodrigues',
+        contador: 'Francisco Hélio Barbosa da Silva',
+        redacao: 'Antonio Janielle Nogueira Pinheiro (Secretário do CMER)',
+        conselheirosPresentes: [],
+        deliberacoes: [
+          `Pendente apenas o upload do arquivo PDF da Ata assinada referente à apreciação do mês de ${month.nome}/2026.`
+        ],
+        statusAuditoria: 'PENDENTE DE ANEXAÇÃO DO PDF DA ATA',
+        divergenciaDetectada: null,
+        transcricaoResumo: `Competência ${month.nome}/2026 aguardando upload da Ata oficial assinada pelos conselheiros do CACS-FUNDEB.`,
+        ...overrides
+      };
+    }
+
     const OFFICIAL_ATAS_ATTACHMENTS_2026 = [
       {
         id: 'ata-jan-fev-2026',
@@ -489,26 +514,13 @@
         divergenciaDetectada: null,
         transcricaoResumo: 'Aos 23 dias do mês de setembro de 2026, às 14h, na sede do CMER, após exibição de vídeo sobre a Câmara do FUNDEB e exame detalhado das pastas comprobatórias, os conselheiros aprovaram por unanimidade a prestação de contas de Julho de 2026.'
       },
-      {
-        id: 'ata-ago-2026-pendente',
-        mesesCobertos: [8],
-        competenciaLabel: 'Agosto / 2026',
-        arquivo: 'AGUARDANDO ANEXAÇÃO DA ATA DE AGOSTO/2026 (PDF)',
-        paginas: 0,
-        dataReuniao: 'Aguardando lavratura / envio da Ata da reunião ordinária',
-        localReuniao: 'Sede do CMER — Rua Dr. José Ramalho, nº 1472, Centro, Russas - CE',
-        presidenta: 'Francisca Celma Rodrigues',
-        contador: 'Francisco Hélio Barbosa da Silva',
-        redacao: 'Antonio Janielle Nogueira Pinheiro (Secretário do CMER)',
-        conselheirosPresentes: [],
+      createPendingAtaAttachment(8, {
         deliberacoes: [
           'Demonstrativo da Contadoria (Receitas R$ 13.931.900,02 | Despesas R$ 12.507.160,49 | Saldo R$ 19.265.823,04) e Recibo SIOPE 4º Bimestre (Nº 452189-3) já se encontram anexados.',
           'Pendente apenas o upload do arquivo PDF da Ata assinada referente à apreciação do mês de Agosto/2026.'
         ],
-        statusAuditoria: 'PENDENTE DE ANEXAÇÃO DO PDF DA ATA',
-        divergenciaDetectada: null,
         transcricaoResumo: 'Competência Agosto/2026 aguardando upload da Ata oficial assinada pelos conselheiros do CACS-FUNDEB.'
-      }
+      })
     ];
 
     let appState = null;

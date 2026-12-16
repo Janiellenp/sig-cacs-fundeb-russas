@@ -210,6 +210,136 @@
           app.renderAll();
         }
 
+        const stateBeforeAtaCards = app.localStorage.getItem(storageKey);
+        const providerBeforeAtaCards = app.localStorage.getItem(aiProviderKey);
+        const keyBeforeAtaCards = app.localStorage.getItem(geminiKey);
+        const originalAtaExtraction = app.callStructuredExtraction;
+        try {
+          const ataState = app.getDefaultState();
+          [9, 10, 11, 12].forEach(month => { delete ataState.atas[month]; });
+          ataState.atas[9] = { ...ataState.atas[8], dataReuniao: '15/10/2026 às 14h' };
+          ataState.atasAnexadas = ataState.atasAnexadas.filter(ata =>
+            !(ata.mesesCobertos || []).some(month => [9, 10, 11, 12].includes(Number(month))));
+          app.localStorage.setItem(storageKey, JSON.stringify(ataState));
+          app.loadState();
+          app.renderAll();
+          record('Migração cria card para mês já salvo sem card',
+            doc.querySelector('.ata-attachment-card[data-months="9"]')?.textContent.includes('Pendente PDF'));
+          app.loadAtaIntoForm(12, true);
+          record('Formulário permite editar mês novo sem dados anteriores',
+            doc.getElementById('ata-mes').value === '12' &&
+            doc.getElementById('ata-receita-fundeb').value === '');
+
+          const ataValues = {
+            'ata-data-reuniao': '',
+            'ata-deliberacao': '',
+            'ata-receita-fundeb': '1000',
+            'ata-vaat': '200',
+            'ata-vaaf': '100',
+            'ata-vaar': '0',
+            'ata-outras': '50',
+            'ata-aplicacoes': '25',
+            'ata-saldo-mes': '400',
+            'ata-despesas-mes': '700',
+            'ata-saldo-acumulado': '900',
+            'ata-30': '210',
+            'ata-70': '490',
+            'ata-observacoes': ''
+          };
+          [9, 10, 11, 12].forEach(month => {
+            doc.getElementById('ata-mes').value = String(month);
+            Object.entries(ataValues).forEach(([id, value]) => { doc.getElementById(id).value = value; });
+            app.saveAtaEntry({ preventDefault() {} });
+          });
+          const ataGrid = doc.getElementById('atas-anexos-grid');
+          const pendingAtaCards = [9, 10, 11, 12].map(month =>
+            ataGrid.querySelector(`.ata-attachment-card[data-months="${month}"]`));
+          const septemberText = pendingAtaCards[0]?.textContent || '';
+          record('Salvar cada mês cria um card de Ata pendente até dezembro',
+            pendingAtaCards.every((card, index) =>
+              card?.textContent.includes(['Setembro', 'Outubro', 'Novembro', 'Dezembro'][index]) &&
+              card.textContent.includes('Pendente PDF') &&
+              card.textContent.includes(`AGUARDANDO ANEXAÇÃO DA ATA DE ${['SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'][index]}/2026 (PDF)`)) &&
+            septemberText.includes('Aguardando lavratura / envio da Ata da reunião ordinária') &&
+            septemberText.includes('Presidenta: Francisca Celma Rodrigues'));
+
+          app.localStorage.setItem(aiProviderKey, 'gemini');
+          app.localStorage.setItem(geminiKey, 'regression-test-key');
+          let uploadCardVisibleBeforeAI = false;
+          app.callStructuredExtraction = async () => {
+            const card = JSON.parse(app.localStorage.getItem(storageKey)).atasAnexadas
+              .find(ata => ata.mesesCobertos.includes(9));
+            uploadCardVisibleBeforeAI = card?.statusDocumento === 'attached' &&
+              card.arquivo === 'ATA CACS-FUNDEB SETEMBRO.txt';
+            return {
+              data: {
+                mes: 9, receitaFundeb: 1000, complementoVAAT: 200, complementoVAAF: 100,
+                complementoVAAR: 0, outrasReceitas: 50, aplicacoes: 25, saldoMes: 400,
+                despesasMes: 700, saldoAcumulado: 900, aplicacao30: 210, aplicacao70: 490,
+                dataReuniao: '15/10/2026 às 14h', presidenta: 'Francisca Celma Rodrigues',
+                deliberacao: 'Setembro aprovado', observacoes: 'Ata de setembro.'
+              },
+              engine: 'Teste IA'
+            };
+          };
+          doc.getElementById('ata-auto-sync').checked = true;
+          const septemberFile = new app.File(
+            ['Ata de prestação de contas de setembro.'],
+            'ATA CACS-FUNDEB SETEMBRO.txt',
+            { type: 'text/plain' }
+          );
+          await app.handleFileUploadExtract({ target: { files: [septemberFile], value: 'selected' } }, 'atas');
+          const extractedSeptemberCard = ataGrid.querySelector('.ata-attachment-card[data-months="9"]');
+          record('Anexo gera card antes da IA e a extração preenche as informações',
+            uploadCardVisibleBeforeAI &&
+            ataGrid.querySelectorAll('.ata-attachment-card[data-months="9"]').length === 1 &&
+            extractedSeptemberCard?.textContent.includes('15/10/2026 às 14h') &&
+            extractedSeptemberCard.textContent.includes('Presidenta: Francisca Celma Rodrigues') &&
+            extractedSeptemberCard.textContent.includes('ATA CACS-FUNDEB SETEMBRO.txt') &&
+            JSON.parse(app.localStorage.getItem(storageKey)).atasAnexadas
+              .find(ata => ata.mesesCobertos.includes(9))?.statusDocumento === 'processed');
+
+          app.callStructuredExtraction = async () => ({
+            data: {
+              registros: [11, 12].map(month => ({
+                mes: month, receitaFundeb: 1000, complementoVAAT: 200, complementoVAAF: 100,
+                complementoVAAR: 0, outrasReceitas: 50, aplicacoes: 25, saldoMes: 400,
+                despesasMes: 700, saldoAcumulado: 900, aplicacao30: 210, aplicacao70: 490,
+                dataReuniao: '15/12/2026 às 14h', presidenta: 'Francisca Celma Rodrigues',
+                deliberacao: `${month === 11 ? 'Novembro' : 'Dezembro'} aprovado`,
+                observacoes: 'Ata consolidada.'
+              }))
+            },
+            engine: 'Teste IA'
+          });
+          const consolidatedFile = new app.File(
+            ['Ata consolidada de novembro e dezembro.'],
+            'ATA CACS-FUNDEB NOVEMBRO E DEZEMBRO.txt',
+            { type: 'text/plain' }
+          );
+          await app.handleFileUploadExtract({ target: { files: [consolidatedFile], value: 'selected' } }, 'atas');
+          const extractedAtaCards = JSON.parse(app.localStorage.getItem(storageKey)).atasAnexadas;
+          const consolidatedFutureCards = extractedAtaCards.filter(ata =>
+            ata.mesesCobertos.length === 2 && ata.mesesCobertos.includes(11) && ata.mesesCobertos.includes(12));
+          const hasStaleFutureCard = extractedAtaCards.some(ata =>
+            (ata.statusDocumento === 'attached' || (!ata.statusDocumento && Number(ata.paginas) === 0)) &&
+            (ata.mesesCobertos || []).some(month => [11, 12].includes(Number(month))));
+          record('Ata consolidada substitui pendências por um card único',
+            consolidatedFutureCards.length === 1 && !hasStaleFutureCard &&
+            consolidatedFutureCards[0].arquivo === 'ATA CACS-FUNDEB NOVEMBRO E DEZEMBRO.txt');
+        } finally {
+          app.callStructuredExtraction = originalAtaExtraction;
+          app.eval('uploadedFileContext.atas = null');
+          if (stateBeforeAtaCards === null) app.localStorage.removeItem(storageKey);
+          else app.localStorage.setItem(storageKey, stateBeforeAtaCards);
+          if (providerBeforeAtaCards === null) app.localStorage.removeItem(aiProviderKey);
+          else app.localStorage.setItem(aiProviderKey, providerBeforeAtaCards);
+          if (keyBeforeAtaCards === null) app.localStorage.removeItem(geminiKey);
+          else app.localStorage.setItem(geminiKey, keyBeforeAtaCards);
+          app.loadState();
+          app.renderAll();
+        }
+
         const validProposal = app.parseAppAIProposal('{"margins":{"top":18},"orientation":"portrait"}');
         record('Proposta permitida', validProposal.margins.top === 18 && validProposal.orientation === 'portrait');
         let rejectsUnsafeProposal = false;
@@ -358,7 +488,8 @@
           {
             mes: 1, receitaFundeb: 100, complementoVAAT: 10, complementoVAAF: 5, complementoVAAR: 1,
             outrasReceitas: 2, aplicacoes: 3, saldoMes: 80, despesasMes: 41, saldoAcumulado: 1000,
-            aplicacao30: 12, aplicacao70: 29, dataReuniao: '15/04/2026 às 14h', deliberacao: 'Janeiro aprovado', observacoes: 'Registro de janeiro'
+            aplicacao30: 12, aplicacao70: 29, dataReuniao: '15/04/2026 às 14h', presidenta: 'Francisca Celma Rodrigues',
+            deliberacao: 'Janeiro aprovado', observacoes: 'Registro de janeiro'
           },
           {
             mes: 2, receitaFundeb: 200, complementoVAAT: 20, complementoVAAF: 10, complementoVAAR: 2,
@@ -391,8 +522,9 @@
             { fileName: 'ata.pdf', mimeType: 'application/pdf', base64Data: 'JVBERi0x' }
           );
           const recordsSchema = capturedPayload?.response_format?.schema?.properties?.registros;
-          record('Esquema da IA retorna uma lista de competências por Ata',
+          record('Esquema da IA retorna competências e presidenta por Ata',
             Array.isArray(schemaResult?.registros) && recordsSchema?.type === 'array' &&
+            recordsSchema.items?.properties?.presidenta?.type === 'string' &&
             capturedPayload.model === 'gemini-4-hydrogen' && capturedPayload.store === false &&
             capturedPayload.input[0].text.includes('sem somar') &&
             capturedPayload.input.some(item => item.type === 'document' && item.data === 'JVBERi0x') &&
@@ -446,7 +578,8 @@
             february.receitaFundeb === 200 && february.aplicacao70 === 58 &&
             january.dataReuniao === '15/04/2026 às 14h' && february.deliberacao === 'Fevereiro aprovado');
           record('Ata consolidada mantém um único card com as competências cobertas',
-            consolidatedCards.length === 1 && consolidatedCards[0].competenciaLabel.includes('Janeiro e Fevereiro'));
+            consolidatedCards.length === 1 && consolidatedCards[0].competenciaLabel.includes('Janeiro e Fevereiro') &&
+            consolidatedCards[0].presidenta === 'Francisca Celma Rodrigues');
           record('Formulário abre no primeiro mês extraído para revisão',
             Number(doc.getElementById('ata-mes').value) === 1 &&
             Number(doc.getElementById('ata-receita-fundeb').value) === 100);
