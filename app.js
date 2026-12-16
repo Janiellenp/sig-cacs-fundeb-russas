@@ -3,7 +3,7 @@
     const COPILOT_KEY_STORAGE = 'sig_cacs_copilot_token';
     const AI_PROVIDER_STORAGE = 'sig_cacs_ai_provider';
     const APP_MODULES = Object.freeze(['data.js', 'app.js', 'ai.js', 'reports.js']);
-    const REPORT_MARGIN_DEFAULTS = Object.freeze({ top: 20, right: 15, bottom: 20, left: 15 });
+    const REPORT_MARGIN_DEFAULTS = Object.freeze({ top: 40, right: 15, bottom: 30, left: 15 });
     const REPORT_MARGIN_MIN_MM = 0;
     const REPORT_MARGIN_MAX_MM = 50;
     const AI_RETRY_DELAYS_MS = Object.freeze([1000, 2000, 4000]);

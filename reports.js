@@ -180,6 +180,8 @@
 
     const REPORT_MARGINS_STORAGE = 'sig_cacs_report_margins_mm';
     const REPORT_ORIENTATION_STORAGE = 'sig_cacs_report_orientation';
+    const REPORT_MARGINS_VERSION_STORAGE = 'sig_cacs_report_margins_version';
+    const REPORT_MARGINS_VERSION = '2';
     let pendingAppAIProposal = null;
 
     function getReportMargins() {
@@ -196,6 +198,12 @@
           ? Math.min(REPORT_MARGIN_MAX_MM, Math.max(REPORT_MARGIN_MIN_MM, value))
           : REPORT_MARGIN_DEFAULTS[side];
       });
+      if (localStorage.getItem(REPORT_MARGINS_VERSION_STORAGE) !== REPORT_MARGINS_VERSION) {
+        normalized.top = REPORT_MARGIN_DEFAULTS.top;
+        normalized.bottom = REPORT_MARGIN_DEFAULTS.bottom;
+        localStorage.setItem(REPORT_MARGINS_STORAGE, JSON.stringify(normalized));
+        localStorage.setItem(REPORT_MARGINS_VERSION_STORAGE, REPORT_MARGINS_VERSION);
+      }
       return normalized;
     }
 
@@ -213,6 +221,7 @@
           : REPORT_MARGIN_DEFAULTS[side];
       });
       localStorage.setItem(REPORT_MARGINS_STORAGE, JSON.stringify(margins));
+      localStorage.setItem(REPORT_MARGINS_VERSION_STORAGE, REPORT_MARGINS_VERSION);
       renderA4Preview();
       showToast('Margens aplicadas a todos os documentos PDF.');
     }

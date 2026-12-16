@@ -382,6 +382,9 @@
           officialLetterhead &&
           officialLetterhead.style.backgroundImage.includes('PAPEL-TIMBRADO-CMER-2026.png') &&
           doc.getElementById('timbrado-mode-select').value === 'letterhead');
+        record('Margens oficiais usam 40 mm no topo e 30 mm na base',
+          doc.getElementById('pdf-margin-top').value === '40' &&
+          doc.getElementById('pdf-margin-bottom').value === '30');
         const qrCard = doc.querySelector('.a4-qr-card');
         const qrBox = doc.getElementById('a4-qr-box');
         const qrCaption = qrCard.querySelector('.a4-qr-caption');
