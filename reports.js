@@ -181,7 +181,7 @@
     const REPORT_MARGINS_STORAGE = 'sig_cacs_report_margins_mm';
     const REPORT_ORIENTATION_STORAGE = 'sig_cacs_report_orientation';
     const REPORT_MARGINS_VERSION_STORAGE = 'sig_cacs_report_margins_version';
-    const REPORT_MARGINS_VERSION = '2';
+    const REPORT_MARGINS_VERSION = '3';
     let pendingAppAIProposal = null;
 
     function getReportMargins() {
@@ -194,8 +194,9 @@
       const normalized = {};
       Object.keys(REPORT_MARGIN_DEFAULTS).forEach(side => {
         const value = Number(saved[side]);
+        const limits = REPORT_MARGIN_LIMITS[side];
         normalized[side] = Number.isFinite(value)
-          ? Math.min(REPORT_MARGIN_MAX_MM, Math.max(REPORT_MARGIN_MIN_MM, value))
+          ? Math.min(limits.max, Math.max(limits.min, value))
           : REPORT_MARGIN_DEFAULTS[side];
       });
       if (localStorage.getItem(REPORT_MARGINS_VERSION_STORAGE) !== REPORT_MARGINS_VERSION) {
@@ -216,14 +217,27 @@
       };
       Object.keys(REPORT_MARGIN_DEFAULTS).forEach(side => {
         const value = Number(margins[side]);
+        const limits = REPORT_MARGIN_LIMITS[side];
         margins[side] = Number.isFinite(value)
-          ? Math.min(REPORT_MARGIN_MAX_MM, Math.max(REPORT_MARGIN_MIN_MM, value))
+          ? Math.min(limits.max, Math.max(limits.min, value))
           : REPORT_MARGIN_DEFAULTS[side];
       });
       localStorage.setItem(REPORT_MARGINS_STORAGE, JSON.stringify(margins));
       localStorage.setItem(REPORT_MARGINS_VERSION_STORAGE, REPORT_MARGINS_VERSION);
       renderA4Preview();
       showToast('Margens aplicadas a todos os documentos PDF.');
+    }
+
+    function syncReportMarginInput(side, rawValue) {
+      const limits = REPORT_MARGIN_LIMITS[side];
+      const value = Number(rawValue);
+      if (!limits || !Number.isFinite(value)) return;
+      const normalized = Math.min(limits.max, Math.max(limits.min, value));
+      const numberInput = document.getElementById(`pdf-margin-${side}`);
+      const rangeInput = document.getElementById(`pdf-margin-${side}-range`);
+      if (numberInput) numberInput.value = String(normalized);
+      if (rangeInput) rangeInput.value = String(normalized);
+      updateReportMargins();
     }
 
     function saveReportOrientation() {
@@ -266,9 +280,10 @@
         }
         const margins = {};
         Object.entries(raw.margins).forEach(([side, value]) => {
-          if (!['top', 'right', 'bottom', 'left'].includes(side) || typeof value !== 'number' ||
-              !Number.isFinite(value) || value < REPORT_MARGIN_MIN_MM || value > REPORT_MARGIN_MAX_MM) {
-            throw new Error('Margem inválida. Cada lado deve ser um número entre 0 e 50 mm.');
+          const limits = REPORT_MARGIN_LIMITS[side];
+          if (!limits || typeof value !== 'number' ||
+              !Number.isFinite(value) || value < limits.min || value > limits.max) {
+            throw new Error('Margem inválida. Superior/inferior: 20–80 mm; esquerda/direita: 10–50 mm.');
           }
           margins[side] = value;
         });
@@ -340,7 +355,7 @@
         'Interprete o pedido para ajustar somente configura\u00e7\u00f5es de apresenta\u00e7\u00e3o deste aplicativo.',
         'Nunca gere c\u00f3digo, HTML, JavaScript, CSS, comandos ou altera\u00e7\u00f5es financeiras.',
         'Retorne somente JSON v\u00e1lido com propriedades que realmente devem mudar.',
-        'Propriedades permitidas: margins (objeto parcial com top/right/bottom/left em mil\u00edmetros, n\u00fameros de 0 a ' + REPORT_MARGIN_MAX_MM + '), orientation (auto, portrait ou landscape), documentType (um destes IDs: ' + availableTypes + '), summary (resumo curto).',
+        'Propriedades permitidas: margins (objeto parcial com top/right/bottom/left em mil\u00edmetros; top/bottom de 20 a 80; left/right de 10 a 50), orientation (auto, portrait ou landscape), documentType (um destes IDs: ' + availableTypes + '), summary (resumo curto).',
         'N\u00e3o inclua propriedades n\u00e3o solicitadas. Se o pedido estiver fora das op\u00e7\u00f5es, retorne JSON com apenas summary.',
         'Configura\u00e7\u00e3o atual: ' + currentConfig,
         'Pedido do usu\u00e1rio: ' + request
@@ -435,6 +450,8 @@
       Object.keys(marginInputs).forEach(side => {
         const input = document.getElementById(marginInputs[side]);
         if (input) input.value = String(margins[side]);
+        const rangeInput = document.getElementById(`${marginInputs[side]}-range`);
+        if (rangeInput) rangeInput.value = String(margins[side]);
       });
       const inst = appState.instituicao;
       const t = getTotals();

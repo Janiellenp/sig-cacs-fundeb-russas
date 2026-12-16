@@ -4,8 +4,12 @@
     const AI_PROVIDER_STORAGE = 'sig_cacs_ai_provider';
     const APP_MODULES = Object.freeze(['data.js', 'app.js', 'ai.js', 'reports.js']);
     const REPORT_MARGIN_DEFAULTS = Object.freeze({ top: 40, right: 15, bottom: 30, left: 15 });
-    const REPORT_MARGIN_MIN_MM = 0;
-    const REPORT_MARGIN_MAX_MM = 50;
+    const REPORT_MARGIN_LIMITS = Object.freeze({
+      top: Object.freeze({ min: 20, max: 80 }),
+      bottom: Object.freeze({ min: 20, max: 80 }),
+      left: Object.freeze({ min: 10, max: 50 }),
+      right: Object.freeze({ min: 10, max: 50 })
+    });
     const AI_RETRY_DELAYS_MS = Object.freeze([1000, 2000, 4000]);
     const TOAST_VISIBLE_DURATION_MS = 3600;
     const TOAST_FADE_DURATION_MS = 250;

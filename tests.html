@@ -340,13 +340,13 @@
           app.renderAll();
         }
 
-        const validProposal = app.parseAppAIProposal('{"margins":{"top":18},"orientation":"portrait"}');
-        record('Proposta permitida', validProposal.margins.top === 18 && validProposal.orientation === 'portrait');
+        const validProposal = app.parseAppAIProposal('{"margins":{"top":40},"orientation":"portrait"}');
+        record('Proposta permitida', validProposal.margins.top === 40 && validProposal.orientation === 'portrait');
         let rejectsUnsafeProposal = false;
         try { app.parseAppAIProposal('{"code":"not allowed"}'); } catch { rejectsUnsafeProposal = true; }
         record('Proposta fora da lista é rejeitada', rejectsUnsafeProposal);
         let rejectsOutOfRangeMargin = false;
-        try { app.parseAppAIProposal('{"margins":{"top":51}}'); } catch { rejectsOutOfRangeMargin = true; }
+        try { app.parseAppAIProposal('{"margins":{"top":81}}'); } catch { rejectsOutOfRangeMargin = true; }
         record('Margem fora do limite é rejeitada', rejectsOutOfRangeMargin);
 
         const returnFocus = doc.querySelector('.topbar-quick-action');
@@ -385,6 +385,15 @@
         record('Margens oficiais usam 40 mm no topo e 30 mm na base',
           doc.getElementById('pdf-margin-top').value === '40' &&
           doc.getElementById('pdf-margin-bottom').value === '30');
+        record('Painel de margens oferece limites independentes',
+          doc.getElementById('pdf-margin-top').min === '20' &&
+          doc.getElementById('pdf-margin-top').max === '80' &&
+          doc.getElementById('pdf-margin-bottom').min === '20' &&
+          doc.getElementById('pdf-margin-bottom').max === '80' &&
+          doc.getElementById('pdf-margin-left').min === '10' &&
+          doc.getElementById('pdf-margin-left').max === '50' &&
+          doc.getElementById('pdf-margin-right').min === '10' &&
+          doc.getElementById('pdf-margin-right').max === '50');
         const qrCard = doc.querySelector('.a4-qr-card');
         const qrBox = doc.getElementById('a4-qr-box');
         const qrCaption = qrCard.querySelector('.a4-qr-caption');

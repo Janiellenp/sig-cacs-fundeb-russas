@@ -16,7 +16,7 @@
   <link id="pwa-manifest-link" rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 70'%3E%3Cpath d='M32 3L58 13V34C58 50.5 46.8 62.6 32 67C17.2 62.6 6 50.5 6 34V13L32 3Z' fill='%231453A6' stroke='%23FACC15' stroke-width='3'/%3E%3Cpath d='M11 36H53V43H11V36Z' fill='%23F97316'/%3E%3Cpath d='M11 43H53V49H11V43Z' fill='%23FACC15'/%3E%3C/svg%3E" />
 
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body>
   <div class="app-container">
@@ -999,11 +999,27 @@
               </select>
               <details style="position:relative; border:1px solid var(--border-light); border-radius:8px; padding:7px 10px; background:#fff;">
                 <summary style="cursor:pointer; font-size:11px; font-weight:800; color:var(--russas-blue-dark);">Margens de todos os PDFs</summary>
-                <div style="display:grid; grid-template-columns:repeat(2, minmax(85px, 1fr)); gap:8px; min-width:210px; padding-top:10px;">
-                  <label style="font-size:10px;">Superior (mm)<input id="pdf-margin-top" class="form-control" type="number" min="0" max="50" step="1" value="40" onchange="updateReportMargins()" /></label>
-                  <label style="font-size:10px;">Inferior (mm)<input id="pdf-margin-bottom" class="form-control" type="number" min="0" max="50" step="1" value="30" onchange="updateReportMargins()" /></label>
-                  <label style="font-size:10px;">Esquerda (mm)<input id="pdf-margin-left" class="form-control" type="number" min="0" max="50" step="1" value="15" onchange="updateReportMargins()" /></label>
-                  <label style="font-size:10px;">Direita (mm)<input id="pdf-margin-right" class="form-control" type="number" min="0" max="50" step="1" value="15" onchange="updateReportMargins()" /></label>
+                <div class="report-margin-panel">
+                  <label class="report-margin-control" for="pdf-margin-top">
+                    <span><strong>Superior</strong><small>20–80 mm</small></span>
+                    <input id="pdf-margin-top" class="form-control" type="number" min="20" max="80" step="1" value="40" oninput="syncReportMarginInput('top', this.value)" onchange="updateReportMargins()" />
+                    <input id="pdf-margin-top-range" type="range" min="20" max="80" step="1" value="40" aria-label="Margem superior em milímetros" oninput="syncReportMarginInput('top', this.value)" />
+                  </label>
+                  <label class="report-margin-control" for="pdf-margin-bottom">
+                    <span><strong>Inferior</strong><small>20–80 mm</small></span>
+                    <input id="pdf-margin-bottom" class="form-control" type="number" min="20" max="80" step="1" value="30" oninput="syncReportMarginInput('bottom', this.value)" onchange="updateReportMargins()" />
+                    <input id="pdf-margin-bottom-range" type="range" min="20" max="80" step="1" value="30" aria-label="Margem inferior em milímetros" oninput="syncReportMarginInput('bottom', this.value)" />
+                  </label>
+                  <label class="report-margin-control" for="pdf-margin-left">
+                    <span><strong>Esquerda</strong><small>10–50 mm</small></span>
+                    <input id="pdf-margin-left" class="form-control" type="number" min="10" max="50" step="1" value="15" oninput="syncReportMarginInput('left', this.value)" onchange="updateReportMargins()" />
+                    <input id="pdf-margin-left-range" type="range" min="10" max="50" step="1" value="15" aria-label="Margem esquerda em milímetros" oninput="syncReportMarginInput('left', this.value)" />
+                  </label>
+                  <label class="report-margin-control" for="pdf-margin-right">
+                    <span><strong>Direita</strong><small>10–50 mm</small></span>
+                    <input id="pdf-margin-right" class="form-control" type="number" min="10" max="50" step="1" value="15" oninput="syncReportMarginInput('right', this.value)" onchange="updateReportMargins()" />
+                    <input id="pdf-margin-right-range" type="range" min="10" max="50" step="1" value="15" aria-label="Margem direita em milímetros" oninput="syncReportMarginInput('right', this.value)" />
+                  </label>
                 </div>
               </details>
               <label class="secondary-button" style="cursor:pointer;">
@@ -1270,9 +1286,9 @@
   <!-- ===================================================================== -->
   <!-- SCRIPT COMPLETO: DADOS OFICIAIS RUSSAS, MOTOR IA, GRÁFICOS E QR CODE  -->
   <!-- ===================================================================== -->
-  <script src="data.js?v=19"></script>
-<script src="app.js?v=19"></script>
-<script src="ai.js?v=19"></script>
-<script src="reports.js?v=19"></script>
+  <script src="data.js?v=20"></script>
+<script src="app.js?v=20"></script>
+<script src="ai.js?v=20"></script>
+<script src="reports.js?v=20"></script>
 </body>
 </html>
