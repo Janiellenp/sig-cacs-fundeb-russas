@@ -772,6 +772,18 @@
       min-height: 210mm;
     }
 
+    .a4-letterhead {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 100%;
+      pointer-events: none;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+
     .a4-report-body,
     .a4-report-body p,
     .a4-report-body pre {

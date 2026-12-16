@@ -14,7 +14,7 @@ Aplicativo web estático para acompanhamento, cruzamento e emissão de relatóri
 
 ## Executar e testar
 
-Sirva a pasta por HTTP/HTTPS para habilitar o service worker. Para executar os testes de regressão, abra `tests.html` no mesmo servidor. O teste cobre extração mensal, cards da Contadoria e das Atas até dezembro, anexação e consolidação de Atas, validação de propostas de IA, todos os modais e foco por teclado, navegação e limites dos atalhos superiores, layout móvel/desktop, QR do certificado e geração do HTML offline; os dados locais são restaurados ao final.
+Sirva a pasta por HTTP/HTTPS para habilitar o service worker. Para executar os testes de regressão, abra `tests.html` no mesmo servidor. O teste cobre extração mensal, cards da Contadoria e das Atas até dezembro, anexação e consolidação de Atas, validação de propostas de IA, todos os modais e foco por teclado, navegação e limites dos atalhos superiores, layout móvel/desktop, papel timbrado oficial, QR do certificado e geração do HTML offline; os dados locais são restaurados ao final.
 
 ## Publicação e dados
 

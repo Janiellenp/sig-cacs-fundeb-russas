@@ -104,11 +104,23 @@
     }
 
     function loadState() {
+      let institutionMigrated = false;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           appState = JSON.parse(raw);
-          if (!appState.instituicao) appState.instituicao = getDefaultState().instituicao;
+          if (!appState.instituicao) {
+            appState.instituicao = getDefaultState().instituicao;
+            institutionMigrated = true;
+          } else {
+            const defaults = getDefaultState().instituicao;
+            appState.instituicao = { ...defaults, ...appState.instituicao };
+            if (!appState.instituicao.timbradoImg) {
+              appState.instituicao.timbradoImg = defaults.timbradoImg;
+              appState.instituicao.timbradoModo = 'letterhead';
+              institutionMigrated = true;
+            }
+          }
           if (!appState.anexosOficiais) appState.anexosOficiais = JSON.parse(JSON.stringify(OFFICIAL_PDF_ATTACHMENTS_2026));
           if (!appState.siopeBimestres) appState.siopeBimestres = JSON.parse(JSON.stringify(OFFICIAL_SIOPE_BIMESTRES_2026));
           if (!appState.atasAnexadas) appState.atasAnexadas = JSON.parse(JSON.stringify(OFFICIAL_ATAS_ATTACHMENTS_2026));
@@ -125,7 +137,7 @@
       if (!appState.balanceteIA) appState.balanceteIA = buildLocalBalanceteText();
       if (!appState.relatorioCruzadoIA) appState.relatorioCruzadoIA = buildLocalCrossAuditText();
       if (!appState.parecerAnual) appState.parecerAnual = buildLocalAnnualParecerText();
-      if (attachmentsMigrated || ataCardsMigrated) saveState();
+      if (institutionMigrated || attachmentsMigrated || ataCardsMigrated) saveState();
     }
 
     function saveState() {
@@ -989,17 +1001,28 @@
 
     async function downloadStandaloneDesktopApp() {
       try {
-        const [cssResponse, ...moduleResponses] = await Promise.all([
+        const [cssResponse, letterheadResponse, ...moduleResponses] = await Promise.all([
           fetch('./styles.css'),
+          fetch('./assets/PAPEL-TIMBRADO-CMER-2026.png'),
           ...APP_MODULES.map(modulePath => fetch('./' + modulePath))
         ]);
-        if (!cssResponse.ok || moduleResponses.some(response => !response.ok)) {
+        if (!cssResponse.ok || !letterheadResponse.ok || moduleResponses.some(response => !response.ok)) {
           throw new Error('Os arquivos do aplicativo não puderam ser carregados.');
         }
-        const [cssText, ...moduleTexts] = await Promise.all([
+        const [cssText, letterheadBlob, ...moduleTexts] = await Promise.all([
           cssResponse.text(),
+          letterheadResponse.blob(),
           ...moduleResponses.map(response => response.text())
         ]);
+        const letterheadDataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('O papel timbrado não pôde ser incorporado ao arquivo offline.'));
+          reader.readAsDataURL(letterheadBlob);
+        });
+        const offlineModuleTexts = moduleTexts.map(text =>
+          text.replaceAll('assets/PAPEL-TIMBRADO-CMER-2026.png', letterheadDataUrl)
+        );
         saveState();
         const docClone = document.documentElement.cloneNode(true);
         docClone.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
@@ -1007,17 +1030,17 @@
         const toastBox = docClone.querySelector('#toast-container');
         if (toastBox) toastBox.innerHTML = '';
 
-        const stylesheetLink = docClone.querySelector('link[rel="stylesheet"][href="styles.css"]');
+        const stylesheetLink = docClone.querySelector('link[rel="stylesheet"][href^="styles.css"]');
         if (!stylesheetLink) throw new Error('A folha de estilos do aplicativo não foi encontrada.');
         const inlineStyles = document.createElement('style');
         inlineStyles.textContent = cssText;
         stylesheetLink.replaceWith(inlineStyles);
 
         APP_MODULES.forEach((modulePath, index) => {
-          const moduleScript = docClone.querySelector(`script[src="${modulePath}"]`);
+          const moduleScript = docClone.querySelector(`script[src^="${modulePath}"]`);
           if (!moduleScript) throw new Error('Módulo não encontrado: ' + modulePath);
           const inlineScript = document.createElement('script');
-          inlineScript.textContent = moduleTexts[index];
+          inlineScript.textContent = offlineModuleTexts[index];
           moduleScript.replaceWith(inlineScript);
         });
 

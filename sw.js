@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sig-cacs-fundeb-v17';
+const CACHE_NAME = 'sig-cacs-fundeb-v18';
 const APP_FILES = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const APP_FILES = [
   './app.js',
   './ai.js',
   './reports.js',
+  './assets/PAPEL-TIMBRADO-CMER-2026.png',
   './manifest.webmanifest',
   './icon.svg'
 ];

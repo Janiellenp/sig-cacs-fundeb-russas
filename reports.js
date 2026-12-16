@@ -584,6 +584,10 @@
         bodyHtml = `<pre style="white-space:pre-wrap; font-family:'Inter', Arial, sans-serif; font-size:10pt; line-height:1.55;">${appState.parecerAnual}</pre>`;
       }
 
+      const letterheadDiv = (inst.timbradoImg && inst.timbradoModo === 'letterhead')
+        ? `<div class="a4-letterhead" style="background-image:url('${inst.timbradoImg}');" aria-hidden="true"></div>`
+        : '';
+
       const watermarkDiv = (inst.timbradoImg && inst.timbradoModo === 'watermark')
         ? `<div class="a4-watermark" style="background-image:url('${inst.timbradoImg}');"></div>`
         : '';
@@ -592,14 +596,9 @@
         ? `<div style="text-align:center; margin-bottom:10px;"><img src="${inst.timbradoImg}" alt="Papel Timbrado" style="max-height:85px; max-width:100%; object-fit:contain;" /></div>`
         : '';
 
-      const signatureRubrica = inst.adminAssinaturaImg
-        ? `<img src="${inst.adminAssinaturaImg}" alt="Assinatura" style="max-height:46px; display:block; margin:0 auto 2px;" />`
-        : `<div style="height:28px;"></div>`;
-
-      area.innerHTML = `
-        ${watermarkDiv}
-        ${customHeaderImg}
-        <div style="border-bottom:3px solid #0A2E63; padding-bottom:10px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      const institutionHeader = inst.timbradoModo === 'letterhead'
+        ? ''
+        : `<div style="position:relative; z-index:2; border-bottom:3px solid #0A2E63; padding-bottom:10px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
           <div>
             <div style="font-size:12pt; font-weight:900; color:#0A2E63; text-transform:uppercase;">${inst.municipio}</div>
             <div style="font-size:9.5pt; font-weight:700; color:#1453A6;">${inst.secretaria}</div>
@@ -610,9 +609,19 @@
             <div style="background:#FACC15; color:#0A2E63; font-weight:900; padding:3px 8px; border-radius:4px; display:inline-block;">EXERCÍCIO ${inst.exercicio}</div>
             <div style="margin-top:4px;">Emissão: ${nowStr}</div>
           </div>
-        </div>
+        </div>`;
 
-        <div style="background:#0A2E63; color:#FFFFFF; padding:8px 12px; border-radius:6px; font-size:10.5pt; font-weight:800; text-align:center; margin-bottom:14px; border-left:6px solid #F97316;">
+      const signatureRubrica = inst.adminAssinaturaImg
+        ? `<img src="${inst.adminAssinaturaImg}" alt="Assinatura" style="max-height:46px; display:block; margin:0 auto 2px;" />`
+        : `<div style="height:28px;"></div>`;
+
+      area.innerHTML = `
+        ${letterheadDiv}
+        ${watermarkDiv}
+        ${customHeaderImg}
+        ${institutionHeader}
+
+        <div style="position:relative; z-index:2; background:#0A2E63; color:#FFFFFF; padding:8px 12px; border-radius:6px; font-size:10.5pt; font-weight:800; text-align:center; margin-bottom:14px; border-left:6px solid #F97316;">
           ${docTitle}
         </div>
 
@@ -698,13 +707,31 @@
       }
     }
 
-    function exportCurrentReportDoc() {
+    async function exportCurrentReportDoc() {
       const area = document.getElementById('a4-print-area');
       if (!area) return;
       renderA4Preview();
       const orientation = area.dataset.orientation || 'portrait';
       const margins = getReportMargins();
-      const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Documento Oficial CACS-FUNDEB Russas</title><style>@page{size:A4 ${orientation};margin:${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm}html,body{margin:0;padding:0}.a4-sheet{box-sizing:border-box;padding:0;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55}.a4-report-body,.a4-report-body p,.a4-report-body pre{text-align:justify;text-justify:inter-word}.a4-table{width:100%;border-collapse:collapse}.a4-table th,.a4-table td{border:1px solid #94A3B8;padding:6px 8px}</style></head><body><div class="a4-sheet">${area.innerHTML}</div></body></html>`;
+      let exportAreaHtml = area.innerHTML;
+      if (appState.instituicao.timbradoModo === 'letterhead') {
+        try {
+          const response = await fetch(appState.instituicao.timbradoImg);
+          if (response.ok) {
+            const blob = await response.blob();
+            const dataUrl = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+            exportAreaHtml = exportAreaHtml.replaceAll(appState.instituicao.timbradoImg, dataUrl);
+          }
+        } catch (error) {
+          console.warn('Não foi possível incorporar o papel timbrado ao arquivo DOC.', error);
+        }
+      }
+      const docHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Documento Oficial CACS-FUNDEB Russas</title><style>@page{size:A4 ${orientation};margin:${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm}html,body{margin:0;padding:0}.a4-sheet{position:relative;box-sizing:border-box;padding:0;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55}.a4-letterhead{position:absolute;inset:0;background-repeat:no-repeat;background-position:center;background-size:100% 100%;z-index:0}.a4-report-body,.a4-report-body p,.a4-report-body pre{text-align:justify;text-justify:inter-word}.a4-table{width:100%;border-collapse:collapse}.a4-table th,.a4-table td{border:1px solid #94A3B8;padding:6px 8px}</style></head><body><div class="a4-sheet">${exportAreaHtml}</div></body></html>`;
       const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

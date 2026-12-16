@@ -377,6 +377,11 @@
 
         app.switchTab('timbrado');
         app.renderA4Preview();
+        const officialLetterhead = doc.querySelector('.a4-letterhead');
+        record('Papel timbrado oficial é aplicado por padrão',
+          officialLetterhead &&
+          officialLetterhead.style.backgroundImage.includes('PAPEL-TIMBRADO-CMER-2026.png') &&
+          doc.getElementById('timbrado-mode-select').value === 'letterhead');
         const qrCard = doc.querySelector('.a4-qr-card');
         const qrBox = doc.getElementById('a4-qr-box');
         const qrCaption = qrCard.querySelector('.a4-qr-caption');

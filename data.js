@@ -592,8 +592,8 @@
           adminNome: 'Antonio Janielle Nogueira Pinheiro',
           adminCargo: 'Secretário do CMER',
           adminAssinaturaImg: '',
-          timbradoImg: '',
-          timbradoModo: 'header'
+          timbradoImg: 'assets/PAPEL-TIMBRADO-CMER-2026.png',
+          timbradoModo: 'letterhead'
         },
         signedDocsRegistry: {},
         anexosOficiais: JSON.parse(JSON.stringify(OFFICIAL_PDF_ATTACHMENTS_2026)),
