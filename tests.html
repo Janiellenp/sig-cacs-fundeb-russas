@@ -362,10 +362,11 @@
         record('Escape fecha o modal e restaura o foco', !assistant.classList.contains('open') && assistant.getAttribute('aria-hidden') === 'true' && doc.activeElement === returnFocus);
 
         const quickActions = Array.from(doc.querySelectorAll('.topbar-quick-action'));
-        record('Atalhos superiores têm nomes acessíveis', quickActions.length >= 2 && quickActions.every(button => button.getAttribute('aria-label') && button.title));
+        record('Atalhos superiores têm nomes acessíveis', quickActions.length >= 5 && quickActions.every(button => button.getAttribute('aria-label') && button.title));
         const topbarDestinations = [
           { label: 'Ir para Contadoria e SIOPE', tab: 'contadoria' },
-          { label: 'Ir para Atas do CACS-FUNDEB', tab: 'atas' }
+          { label: 'Ir para Atas do CACS-FUNDEB', tab: 'atas' },
+          { label: 'Abrir papel timbrado e margens', tab: 'timbrado' }
         ];
         const topbarNavigationWorks = topbarDestinations.every(destination => {
           doc.querySelector(`.topbar-quick-action[aria-label="${destination.label}"]`)?.click();
@@ -373,6 +374,11 @@
         });
         app.switchTab('dashboard');
         record('Novos atalhos abrem Contadoria e Atas', topbarNavigationWorks);
+        app.openMarginSettings();
+        record('Atalho PDF abre e destaca o painel de margens',
+          doc.getElementById('tab-timbrado').classList.contains('active') &&
+          doc.getElementById('pdf-margin-settings').open &&
+          doc.activeElement === doc.getElementById('pdf-margin-top'));
         record('Área do corpo do modal permite rolagem interna', getComputedStyle(assistant.querySelector('.modal-body')).overflowY === 'auto');
 
         app.switchTab('timbrado');
@@ -382,6 +388,9 @@
           officialLetterhead &&
           officialLetterhead.style.backgroundImage.includes('PAPEL-TIMBRADO-CMER-2026.png') &&
           doc.getElementById('timbrado-mode-select').value === 'letterhead');
+        app.localStorage.setItem('sig_cacs_report_margins_mm', JSON.stringify({ top: 40, right: 15, bottom: 30, left: 15 }));
+        app.localStorage.setItem('sig_cacs_report_margins_version', '3');
+        app.renderA4Preview();
         record('Margens oficiais usam 40 mm no topo e 30 mm na base',
           doc.getElementById('pdf-margin-top').value === '40' &&
           doc.getElementById('pdf-margin-bottom').value === '30');

@@ -16,7 +16,7 @@
   <link id="pwa-manifest-link" rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 70'%3E%3Cpath d='M32 3L58 13V34C58 50.5 46.8 62.6 32 67C17.2 62.6 6 50.5 6 34V13L32 3Z' fill='%231453A6' stroke='%23FACC15' stroke-width='3'/%3E%3Cpath d='M11 36H53V43H11V36Z' fill='%23F97316'/%3E%3Cpath d='M11 43H53V49H11V43Z' fill='%23FACC15'/%3E%3C/svg%3E" />
 
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
 </head>
 <body>
   <div class="app-container">
@@ -175,6 +175,10 @@
             <button type="button" class="ghost-light-button topbar-quick-action" title="Abrir pareceres e relatórios" aria-label="Ir para pareceres e relatórios" onclick="switchTab('pareceres')">
               <i class="fa-solid fa-file-lines" aria-hidden="true" style="color:var(--semed-yellow);"></i>
               <span>Pareceres</span>
+            </button>
+            <button type="button" class="ghost-light-button topbar-quick-action" title="Abrir papel timbrado e margens" aria-label="Abrir papel timbrado e margens" onclick="openMarginSettings()">
+              <i class="fa-solid fa-file-pdf" aria-hidden="true" style="color:var(--semed-yellow);"></i>
+              <span>PDF/Margens</span>
             </button>
             <button type="button" class="ghost-light-button" onclick="openInstallPCModal()">
               <i class="fa-solid fa-download" aria-hidden="true" style="color:var(--semed-yellow);"></i>
@@ -997,7 +1001,7 @@
                 <option value="portrait">Orientação: Retrato</option>
                 <option value="landscape">Orientação: Paisagem</option>
               </select>
-              <details style="position:relative; border:1px solid var(--border-light); border-radius:8px; padding:7px 10px; background:#fff;">
+              <details id="pdf-margin-settings" class="margin-settings-panel">
                 <summary style="cursor:pointer; font-size:11px; font-weight:800; color:var(--russas-blue-dark);">Margens de todos os PDFs</summary>
                 <div class="report-margin-panel">
                   <label class="report-margin-control" for="pdf-margin-top">
@@ -1286,9 +1290,9 @@
   <!-- ===================================================================== -->
   <!-- SCRIPT COMPLETO: DADOS OFICIAIS RUSSAS, MOTOR IA, GRÁFICOS E QR CODE  -->
   <!-- ===================================================================== -->
-  <script src="data.js?v=20"></script>
-<script src="app.js?v=20"></script>
-<script src="ai.js?v=20"></script>
-<script src="reports.js?v=20"></script>
+  <script src="data.js?v=21"></script>
+<script src="app.js?v=21"></script>
+<script src="ai.js?v=21"></script>
+<script src="reports.js?v=21"></script>
 </body>
 </html>

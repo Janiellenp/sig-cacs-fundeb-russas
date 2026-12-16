@@ -228,6 +228,16 @@
       showToast('Margens aplicadas a todos os documentos PDF.');
     }
 
+    function openMarginSettings() {
+      switchTab('timbrado');
+      const panel = document.getElementById('pdf-margin-settings');
+      if (panel) {
+        panel.open = true;
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      document.getElementById('pdf-margin-top')?.focus({ preventScroll: true });
+    }
+
     function syncReportMarginInput(side, rawValue) {
       const limits = REPORT_MARGIN_LIMITS[side];
       const value = Number(rawValue);

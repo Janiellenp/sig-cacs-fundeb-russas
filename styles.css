@@ -275,6 +275,16 @@
       min-width: 42px;
     }
 
+    .margin-settings-panel {
+      position: relative;
+      max-width: 560px;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 7px 10px;
+      background: #FFFFFF;
+      overflow: hidden;
+    }
+
     .topbar-quick-action:focus-visible,
     .modal-close-button:focus-visible {
       outline: 3px solid var(--semed-yellow);
