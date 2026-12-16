@@ -6,7 +6,7 @@ Aplicativo web estático para acompanhamento, cruzamento e emissão de relatóri
 
 - `index.html` — interface e formulários.
 - `styles.css` — estilos, responsividade, impressão e layout dos modais.
-- `data.js` — dados oficiais de referência.
+- `data.js` — meses, dados oficiais de referência e utilitários compartilhados de modal/foco.
 - `app.js` — inicialização, navegação e funções compartilhadas.
 - `ai.js` — leitura de documentos e geração assistida por IA.
 - `reports.js` — cruzamentos, pareceres, certificados e modais relacionados.
@@ -14,7 +14,7 @@ Aplicativo web estático para acompanhamento, cruzamento e emissão de relatóri
 
 ## Executar e testar
 
-Sirva a pasta por HTTP/HTTPS para habilitar o service worker. Para executar os testes de regressão, abra `tests.html` no mesmo servidor. O teste cobre validação de propostas de IA, modais e foco por teclado, atalhos acessíveis, layout móvel/desktop, área do QR no certificado e geração do HTML offline; os dados locais são restaurados ao final.
+Sirva a pasta por HTTP/HTTPS para habilitar o service worker. Para executar os testes de regressão, abra `tests.html` no mesmo servidor. O teste cobre extração mensal, cards da Contadoria até dezembro, validação de propostas de IA, todos os modais e foco por teclado, navegação e limites dos atalhos superiores, layout móvel/desktop, QR do certificado e geração do HTML offline; os dados locais são restaurados ao final.
 
 ## Publicação e dados
 

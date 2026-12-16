@@ -6,9 +6,44 @@
     const REPORT_MARGIN_DEFAULTS = Object.freeze({ top: 20, right: 15, bottom: 20, left: 15 });
     const REPORT_MARGIN_MIN_MM = 0;
     const REPORT_MARGIN_MAX_MM = 50;
-    const QR_CODE_SIZE = 112;
-    const MODAL_FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    const modalReturnFocus = new WeakMap();
+    const AI_RETRY_DELAYS_MS = Object.freeze([1000, 2000, 4000]);
+    const TOAST_VISIBLE_DURATION_MS = 3600;
+    const TOAST_FADE_DURATION_MS = 250;
+
+    function ensureOfficialPdfAttachmentMonths() {
+      const current = Array.isArray(appState.anexosOficiais) ? appState.anexosOficiais : [];
+      const attachmentsByMonth = new Map();
+      current.forEach(attachment => {
+        const month = Number(attachment?.mes);
+        if (Number.isInteger(month) && month >= 1 && month <= MESES.length) {
+          attachmentsByMonth.set(month, { ...attachment, mes: month });
+        }
+      });
+
+      const changed = current.length !== attachmentsByMonth.size ||
+        MESES.some(month => !attachmentsByMonth.has(month.num));
+      appState.anexosOficiais = MESES.map(month => attachmentsByMonth.get(month.num) || {
+        mes: month.num,
+        mesNome: `${month.nome}/2026`,
+        arquivo: '',
+        paginas: 0,
+        status: 'pending',
+        dataProtocolo: '',
+        receitasDetalhe: [],
+        totalReceitas: null,
+        despesas70: null,
+        despesas30: null,
+        extraOrcamentarias: null,
+        restosAPagar: null,
+        estornoOrcamentario: null,
+        totalDespesas: null,
+        saldoAnterior: null,
+        saldoFinal: null,
+        dafCredito: null,
+        observacaoTecnica: 'Aguardando anexação da prestação de contas oficial.'
+      });
+      return changed;
+    }
 
     function loadState() {
       try {
@@ -27,9 +62,11 @@
       } catch (e) {
         appState = getDefaultState();
       }
+      const attachmentsMigrated = ensureOfficialPdfAttachmentMonths();
       if (!appState.balanceteIA) appState.balanceteIA = buildLocalBalanceteText();
       if (!appState.relatorioCruzadoIA) appState.relatorioCruzadoIA = buildLocalCrossAuditText();
       if (!appState.parecerAnual) appState.parecerAnual = buildLocalAnnualParecerText();
+      if (attachmentsMigrated) saveState();
     }
 
     function saveState() {
@@ -43,6 +80,14 @@
     function formatBRL(val) {
       const n = Number(val) || 0;
       return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function getQRCodeSize() {
+      const size = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--qr-code-size'));
+      if (!Number.isFinite(size) || size <= 0) {
+        throw new Error('A variável CSS --qr-code-size precisa definir uma dimensão positiva.');
+      }
+      return size;
     }
 
     function parseCurrencyInput(str) {
@@ -80,8 +125,8 @@
       container.appendChild(item);
       setTimeout(() => {
         item.style.opacity = '0';
-        setTimeout(() => item.remove(), 250);
-      }, 3600);
+        setTimeout(() => item.remove(), TOAST_FADE_DURATION_MS);
+      }, TOAST_VISIBLE_DURATION_MS);
     }
 
     function switchTab(tabName) {
@@ -110,7 +155,7 @@
       const months = [
         ...Object.keys(appState.contadoria || {}),
         ...Object.keys(appState.atas || {})
-      ].map(Number).filter(month => Number.isInteger(month) && month >= 1 && month <= 12);
+      ].map(Number).filter(month => Number.isInteger(month) && month >= 1 && month <= MESES.length);
       return months.length ? Math.max(...months) : 1;
     }
 
@@ -341,34 +386,50 @@
     }
 
     /* ===================================================================== */
-    /* CONTADORIA, ANEXOS OFICIAIS (JAN–AGO) E RECIBOS SIOPE (1º–4º BIM.)    */
+    /* CONTADORIA, ANEXOS OFICIAIS (JAN–DEZ) E RECIBOS SIOPE (1º–4º BIM.)   */
     /* ===================================================================== */
     function renderContadoriaTab() {
-      // 1. Grid dos 8 PDFs oficiais
+      // 1. Cards de prestação de contas para todos os meses do exercício
       const grid = document.getElementById('anexos-oficiais-grid');
       if (grid) {
-        grid.innerHTML = appState.anexosOficiais.map(a => `
-          <div style="border:1px solid var(--border-light); border-left:4px solid var(--russas-blue); border-radius:12px; padding:14px; background:#F8FAFC; display:flex; flex-direction:column; gap:8px;">
+        grid.innerHTML = appState.anexosOficiais.map(a => {
+          const isPending = a.status === 'pending';
+          const monthly = isPending ? appState.contadoria[a.mes] : null;
+          const totalReceitas = monthly
+            ? ['receitaFundeb', 'complementoVAAT', 'complementoVAAF', 'complementoVAAR', 'outrasReceitas', 'aplicacoes']
+              .reduce((sum, field) => sum + (Number(monthly[field]) || 0), 0)
+            : a.totalReceitas;
+          const totalDespesas = monthly ? monthly.despesasMes : a.totalDespesas;
+          const saldoFinal = monthly ? monthly.saldoAcumulado : a.saldoFinal;
+          const amount = value => value === null || value === undefined ? '—' : formatBRL(value);
+          const statusLabel = isPending
+            ? (monthly ? 'PDF pendente • dados lançados' : 'Aguardando PDF')
+            : (Number(a.paginas) > 0 ? `${a.paginas} págs` : 'Documento processado');
+          const fileLabel = isPending
+            ? (monthly ? 'Dados registrados; aguardando o documento oficial.' : 'Prestação de Contas ainda não anexada.')
+            : a.arquivo;
+          return `
+          <div data-month="${a.mes}" style="border:1px solid var(--border-light); border-left:4px solid ${isPending ? '#CA8A04' : 'var(--russas-blue)'}; border-radius:12px; padding:14px; background:#F8FAFC; display:flex; flex-direction:column; gap:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
               <strong style="font-size:13px; color:var(--russas-blue-dark);">${a.mesNome}</strong>
-              <span class="badge badge-ok"><i class="fa-solid fa-file-pdf"></i> ${a.paginas} págs</span>
+              <span class="badge ${isPending ? 'badge-warn' : 'badge-ok'}"><i class="fa-solid ${isPending ? 'fa-clock' : 'fa-file-pdf'}"></i> ${statusLabel}</span>
             </div>
-            <div style="font-size:11px; color:var(--text-muted); font-weight:600;">${a.arquivo}</div>
+            <div style="font-size:11px; color:var(--text-muted); font-weight:600;">${fileLabel}</div>
             <div style="font-size:11.5px; display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#fff; padding:8px; border-radius:8px; border:1px solid #E2E8F0;">
-              <div><span style="color:var(--text-muted);">Receitas:</span><br/><strong>${formatBRL(a.totalReceitas)}</strong></div>
-              <div><span style="color:var(--text-muted);">Despesas:</span><br/><strong>${formatBRL(a.totalDespesas)}</strong></div>
-              <div style="grid-column:span 2;"><span style="color:var(--text-muted);">Saldo Final:</span> <strong style="color:var(--russas-blue);">${formatBRL(a.saldoFinal)}</strong></div>
+              <div><span style="color:var(--text-muted);">Receitas:</span><br/><strong>${amount(totalReceitas)}</strong></div>
+              <div><span style="color:var(--text-muted);">Despesas:</span><br/><strong>${amount(totalDespesas)}</strong></div>
+              <div style="grid-column:span 2;"><span style="color:var(--text-muted);">Saldo Final:</span> <strong style="color:var(--russas-blue);">${amount(saldoFinal)}</strong></div>
             </div>
             <div style="display:flex; gap:6px; margin-top:auto;">
-              <button class="primary-button" style="flex:1; padding:7px 10px; font-size:11.5px;" onclick="openPdfDossierModal(${a.mes})">
+              ${isPending ? '' : `<button class="primary-button" style="flex:1; padding:7px 10px; font-size:11.5px;" onclick="openPdfDossierModal(${a.mes})">
                 <i class="fa-solid fa-eye"></i> Espelho PDF
-              </button>
+              </button>`}
               <button class="secondary-button" style="padding:7px 10px; font-size:11.5px;" onclick="loadContadoriaIntoForm(${a.mes}); document.getElementById('cont-mes').scrollIntoView({behavior:'smooth'});">
-                <i class="fa-solid fa-pen"></i> Editar
+                <i class="fa-solid fa-pen"></i> ${isPending && !monthly ? 'Lançar dados' : 'Editar'}
               </button>
             </div>
           </div>
-        `).join('');
+        `}).join('');
       }
 
       // 2. Grid dos 4 Recibos SIOPE
@@ -450,21 +511,23 @@
 
     function loadContadoriaIntoForm(mes, silent = false) {
       const m = Number(mes);
-      const d = appState.contadoria[m];
-      if (!d) return;
+      if (!Number.isInteger(m) || m < 1 || m > MESES.length) return;
+      const d = appState.contadoria[m] || {};
       setFormField(['cont-mes'], String(m));
-      setFormField(['cont-receita-fundeb'], d.receitaFundeb || 0);
-      setFormField(['cont-vaat'], d.complementoVAAT || 0);
-      setFormField(['cont-vaaf'], d.complementoVAAF || 0);
-      setFormField(['cont-vaar'], d.complementoVAAR || 0);
-      setFormField(['cont-outras'], d.outrasReceitas || 0);
-      setFormField(['cont-aplicacoes'], d.aplicacoes || 0);
-      setFormField(['cont-saldo-mes'], d.saldoMes || 0);
-      setFormField(['cont-despesas-mes'], d.despesasMes || 0);
-      setFormField(['cont-saldo-acumulado'], d.saldoAcumulado || 0);
-      setFormField(['cont-30'], d.aplicacao30 || 0);
-      setFormField(['cont-70'], d.aplicacao70 || 0);
-      if (!silent) showToast(`Demonstrativo de ${MESES[m - 1].nome}/2026 carregado.`);
+      setFormField(['cont-receita-fundeb'], d.receitaFundeb ?? '');
+      setFormField(['cont-vaat'], d.complementoVAAT ?? '');
+      setFormField(['cont-vaaf'], d.complementoVAAF ?? '');
+      setFormField(['cont-vaar'], d.complementoVAAR ?? '');
+      setFormField(['cont-outras'], d.outrasReceitas ?? '');
+      setFormField(['cont-aplicacoes'], d.aplicacoes ?? '');
+      setFormField(['cont-saldo-mes'], d.saldoMes ?? '');
+      setFormField(['cont-despesas-mes'], d.despesasMes ?? '');
+      setFormField(['cont-saldo-acumulado'], d.saldoAcumulado ?? '');
+      setFormField(['cont-30'], d.aplicacao30 ?? '');
+      setFormField(['cont-70'], d.aplicacao70 ?? '');
+      if (!silent) showToast(d.receitaFundeb !== undefined
+        ? `Demonstrativo de ${MESES[m - 1].nome}/2026 carregado.`
+        : `Formulário de ${MESES[m - 1].nome}/2026 pronto para lançamento.`);
     }
 
     function saveContadoriaEntry(e) {
@@ -657,8 +720,7 @@
       if (useSearch) {
         payload.tools = [{ type: 'google_search' }];
       }
-      const delays = [1000, 2000, 4000];
-      for (let attempt = 0; attempt <= delays.length; attempt++) {
+      for (let attempt = 0; attempt <= AI_RETRY_DELAYS_MS.length; attempt++) {
         try {
           const res = await fetch(url, {
             method: 'POST',
@@ -678,8 +740,8 @@
         } catch (e) {
           // Retry silencioso
         }
-        if (attempt < delays.length) {
-          await new Promise(r => setTimeout(r, delays[attempt]));
+        if (attempt < AI_RETRY_DELAYS_MS.length) {
+          await new Promise(r => setTimeout(r, AI_RETRY_DELAYS_MS[attempt]));
         }
       }
       return null;

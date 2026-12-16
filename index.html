@@ -164,6 +164,14 @@
               <i class="fa-solid fa-house" aria-hidden="true" style="color:var(--semed-yellow);"></i>
               <span>Painel</span>
             </button>
+            <button type="button" class="ghost-light-button topbar-quick-action" title="Abrir Contadoria e SIOPE" aria-label="Ir para Contadoria e SIOPE" onclick="switchTab('contadoria')">
+              <i class="fa-solid fa-file-invoice-dollar" aria-hidden="true" style="color:var(--semed-yellow);"></i>
+              <span>Contadoria</span>
+            </button>
+            <button type="button" class="ghost-light-button topbar-quick-action" title="Abrir Atas do CACS-FUNDEB" aria-label="Ir para Atas do CACS-FUNDEB" onclick="switchTab('atas')">
+              <i class="fa-solid fa-file-signature" aria-hidden="true" style="color:var(--semed-yellow);"></i>
+              <span>Atas</span>
+            </button>
             <button type="button" class="ghost-light-button topbar-quick-action" title="Abrir pareceres e relatórios" aria-label="Ir para pareceres e relatórios" onclick="switchTab('pareceres')">
               <i class="fa-solid fa-file-lines" aria-hidden="true" style="color:var(--semed-yellow);"></i>
               <span>Pareceres</span>
@@ -202,7 +210,7 @@
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
           <button class="secondary-button" onclick="switchTab('contadoria')">
             <i class="fa-solid fa-paperclip" style="color:var(--russas-blue);"></i>
-            <span>Ver 8 PDFs & SIOPE</span>
+            <span>Ver Contadoria Jan–Dez &amp; SIOPE</span>
           </button>
           <button class="secondary-button" onclick="switchTab('atas')">
             <i class="fa-solid fa-file-signature" style="color:var(--semed-orange);"></i>
@@ -362,18 +370,18 @@
       </section>
 
       <!-- ================================================================= -->
-      <!-- ABA 2: CONTADORIA (DEMONSTRATIVOS + 8 PDFs + SIOPE)               -->
+      <!-- ABA 2: CONTADORIA (DEMONSTRATIVOS + 12 CARDS + SIOPE)             -->
       <!-- ================================================================= -->
       <section id="tab-contadoria" class="tab-section">
-        <!-- REPOSITÓRIO DOS 8 PDFs OFICIAIS DA CONTADORIA -->
+        <!-- CARDS MENSAIS DAS PRESTAÇÕES DE CONTAS (JAN–DEZ/2026) -->
         <div id="anexos-oficiais-panel" class="dashboard-card" style="border-top:4px solid var(--russas-blue);">
           <div class="section-header">
             <div>
               <h2 class="section-title">
                 <i class="fa-solid fa-file-pdf" style="color:var(--semed-orange);"></i>
-                Prestações de Contas Oficiais Anexadas (Janeiro a Agosto de 2026)
+                Prestações de Contas Oficiais (Janeiro a Dezembro de 2026)
               </h2>
-              <p class="section-subtitle">Demonstrativos Contábeis + DAF Banco do Brasil conciliados mês a mês</p>
+              <p class="section-subtitle">Os cards mensais aparecem automaticamente; competências sem documento ou lançamento permanecem pendentes.</p>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
               <button class="orange-button" onclick="generateBalanceteAndReportsAI()">

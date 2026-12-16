@@ -179,6 +179,9 @@
       atas: null
     };
 
+    const MAX_UPLOADED_TEXT_PREVIEW_CHARS = 24000;
+    const MAX_STRUCTURED_EXTRACTION_TEXT_CHARS = 22000;
+    const FORM_FIELD_HIGHLIGHT_DURATION_MS = 2200;
     const MONTH_PATTERNS = [
         { num: 9, rx: /\bSETEMBRO\b|\/09\/2026|\b09\.2026\b|\bSET\/2026\b/ },
         { num: 10, rx: /\bOUTUBRO\b|\/10\/2026|\b10\.2026\b|\bOUT\/2026\b/ },
@@ -406,10 +409,12 @@
         const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'text/plain');
         const lowerName = file.name.toLowerCase();
         let extractedText = '';
+        let pageCount = 0;
 
         if (lowerName.endsWith('.pdf') || mimeType === 'application/pdf') {
           const arrayBuffer = await file.arrayBuffer();
           extractedText = await extractTextFromPDFBuffer(arrayBuffer);
+          pageCount = (extractedText.match(/^\[Página \d+\]$/gm) || []).length;
         } else if (lowerName.endsWith('.docx') || lowerName.endsWith('.doc')) {
           const arrayBuffer = await file.arrayBuffer();
           extractedText = await extractTextFromDOCXBuffer(arrayBuffer);
@@ -425,12 +430,13 @@
           fileName: file.name,
           mimeType,
           base64Data,
+          pageCount,
           extractedText
         };
 
         if (textBox) {
           textBox.value = extractedText
-            ? extractedText.slice(0, 24000)
+            ? extractedText.slice(0, MAX_UPLOADED_TEXT_PREVIEW_CHARS)
             : `[Arquivo PDF/Imagem anexado: ${file.name} — Leitura multimodal direta via IA Gemini]`;
         }
 
@@ -476,7 +482,7 @@ Retorne APENAS JSON válido conforme o schema.`
 
       const input = [{
 type: 'text',
-text: `${instruction}\n\nNome do arquivo: ${fileCtx?.fileName || 'texto_colado'}\n\nTexto extraído:\n${(rawText || '').slice(0, 22000)}`
+text: `${instruction}\n\nNome do arquivo: ${fileCtx?.fileName || 'texto_colado'}\n\nTexto extraído:\n${(rawText || '').slice(0, MAX_STRUCTURED_EXTRACTION_TEXT_CHARS)}`
       }];
       if (fileCtx?.base64Data && typeof fileCtx.mimeType === 'string') {
 if (fileCtx.mimeType === 'application/pdf') {
@@ -529,8 +535,7 @@ response_format: {
       };
 
       const url = 'https://generativelanguage.googleapis.com/v1/interactions';
-      const delays = [1000, 2000, 4000];
-      for (let attempt = 0; attempt <= delays.length; attempt++) {
+      for (let attempt = 0; attempt <= AI_RETRY_DELAYS_MS.length; attempt++) {
 try {
   const res = await fetch(url, {
     method: 'POST',
@@ -550,8 +555,8 @@ try {
 } catch (e) {
   // Tenta novamente em erros transitórios.
 }
-if (attempt < delays.length) {
-  await new Promise(r => setTimeout(r, delays[attempt]));
+if (attempt < AI_RETRY_DELAYS_MS.length) {
+  await new Promise(r => setTimeout(r, AI_RETRY_DELAYS_MS[attempt]));
         }
       }
       return null;
@@ -670,7 +675,7 @@ if (attempt < delays.length) {
         setTimeout(() => {
           el.style.backgroundColor = '#FFFFFF';
           el.style.borderColor = '#CBD5E1';
-        }, 2200);
+        }, FORM_FIELD_HIGHLIGHT_DURATION_MS);
       });
     }
 
@@ -843,7 +848,7 @@ if (attempt < delays.length) {
 
       const records = rawRecords.map(record => {
         const month = Number(record.mes);
-        const validMonth = Number.isInteger(month) && month >= 1 && month <= 12;
+        const validMonth = Number.isInteger(month) && month >= 1 && month <= MESES.length;
         return { ...record, mes: validMonth ? month : (rawRecords.length === 1 ? fallbackMonth : null) };
       });
       if (records.some(record => !record.mes)) {
@@ -974,7 +979,8 @@ if (attempt < delays.length) {
             mes: mesNum,
             mesNome: `${nomeMes}/2026`,
             arquivo: fileName,
-            paginas: 7,
+            paginas: Number(fileCtx?.pageCount) || 0,
+            status: fileCtx ? 'registered' : 'pending',
             dataProtocolo: `${new Date().toLocaleDateString('pt-BR')} (Extrator IA)`,
             receitasDetalhe: [
               { codigo: '001.3.2.1.01.0.1.10.15.00', descricao: 'Rec. de Rem. de Dep. Banc. de Rec. Vinc. - FUNDEB', valor: recordPayload.aplicacoes },

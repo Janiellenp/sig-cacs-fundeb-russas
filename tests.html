@@ -67,6 +67,56 @@
       return tableRect.left >= bodyRect.left - 1 && tableRect.right <= bodyRect.right + 1;
     }
 
+    function allModalsFitViewport(app, doc) {
+      const modals = Array.from(doc.querySelectorAll('.modal-backdrop'));
+      let allFit = modals.length > 0;
+      modals.forEach(modal => {
+        app.openModal(modal.id);
+        const box = modal.querySelector('.modal-box');
+        const header = modal.querySelector('.modal-header');
+        const body = modal.querySelector('.modal-body');
+        const footer = modal.querySelector('.modal-footer');
+        if (!box || !header || !body || !footer) {
+          allFit = false;
+          app.closeModal(modal.id);
+          return;
+        }
+        const boxRect = box.getBoundingClientRect();
+        const partsFit = [header, body, footer].every(part => {
+          const rect = part.getBoundingClientRect();
+          return rect.left >= boxRect.left - 1 && rect.right <= boxRect.right + 1 &&
+            rect.top >= boxRect.top - 1 && rect.bottom <= boxRect.bottom + 1;
+        });
+        const controlsFit = Array.from(modal.querySelectorAll('input:not([type="hidden"]), select, textarea'))
+          .filter(control => control.getClientRects().length > 0)
+          .every(control => {
+            const rect = control.getBoundingClientRect();
+            return rect.left >= boxRect.left - 1 && rect.right <= boxRect.right + 1;
+          });
+        const bodyScrollable = body && app.getComputedStyle(body).overflowY === 'auto';
+        allFit = allFit && Boolean(boxRect) &&
+          boxRect.left >= 0 && boxRect.right <= app.innerWidth + 1 &&
+          boxRect.top >= 0 && boxRect.bottom <= app.innerHeight + 1 &&
+          partsFit && controlsFit && bodyScrollable;
+        app.closeModal(modal.id);
+      });
+      return allFit;
+    }
+
+    function topbarActionsFitViewport(app, doc) {
+      const title = doc.querySelector('.topbar-title-group');
+      const actions = doc.querySelector('.topbar-actions');
+      if (!title || !actions) return false;
+      const titleRect = title.getBoundingClientRect();
+      const actionsRect = actions.getBoundingClientRect();
+      const buttonsFit = Array.from(actions.querySelectorAll('button')).every(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.left >= actionsRect.left - 1 && rect.right <= actionsRect.right + 1;
+      });
+      return actionsRect.left >= 0 && actionsRect.right <= app.innerWidth + 1 &&
+        !rectsOverlap(titleRect, actionsRect) && buttonsFit;
+    }
+
     frame.addEventListener('load', async () => {
       if (hasRun) return;
       hasRun = true;
@@ -83,6 +133,82 @@
 
       try {
         record('Aplicativo inicializado', typeof app.renderAll === 'function' && typeof app.openAppAIAssistant === 'function');
+        record('Todos os modais cabem na viewport móvel e mantêm corpo rolável', allModalsFitViewport(app, doc));
+        record('Ações superiores acessíveis cabem sem sobrepor o título no mobile',
+          topbarActionsFitViewport(app, doc) &&
+          Array.from(doc.querySelectorAll('.topbar-actions button')).every(button => button.getAttribute('aria-label') || button.textContent.trim()));
+
+        const stateBeforeContadoriaCards = app.localStorage.getItem(storageKey);
+        const originalStructuredExtractionForCards = app.callStructuredExtraction;
+        try {
+          const legacyState = stateBeforeContadoriaCards
+            ? JSON.parse(stateBeforeContadoriaCards)
+            : app.getDefaultState();
+          legacyState.anexosOficiais = (legacyState.anexosOficiais || []).filter(attachment => Number(attachment.mes) <= 8);
+          app.localStorage.setItem(storageKey, JSON.stringify(legacyState));
+          app.loadState();
+          app.renderAll();
+
+          const cardGrid = doc.getElementById('anexos-oficiais-grid');
+          const pendingMonthLabels = ['Setembro/2026', 'Outubro/2026', 'Novembro/2026', 'Dezembro/2026'];
+          const pendingCards = [9, 10, 11, 12].map(month => cardGrid.querySelector(`[data-month="${month}"]`));
+          record('Contadoria migra cards pendentes de setembro a dezembro sem inventar valores',
+            cardGrid.querySelectorAll('[data-month]').length === 12 &&
+            pendingCards.every((card, index) => card?.textContent.includes(pendingMonthLabels[index]) &&
+              card.textContent.includes('Aguardando PDF') && card.textContent.includes('—')));
+
+          app.loadContadoriaIntoForm(9, true);
+          record('Card de setembro abre o formulário para novo lançamento',
+            doc.getElementById('cont-mes').value === '9' &&
+            doc.getElementById('cont-receita-fundeb').value === '');
+          const septemberValues = {
+            'cont-receita-fundeb': '1000',
+            'cont-vaat': '200',
+            'cont-vaaf': '100',
+            'cont-vaar': '0',
+            'cont-outras': '50',
+            'cont-aplicacoes': '25',
+            'cont-saldo-mes': '400',
+            'cont-despesas-mes': '700',
+            'cont-saldo-acumulado': '900',
+            'cont-30': '210',
+            'cont-70': '490'
+          };
+          Object.entries(septemberValues).forEach(([id, value]) => { doc.getElementById(id).value = value; });
+          app.saveContadoriaEntry({ preventDefault() {} });
+          const septemberCard = cardGrid.querySelector('[data-month="9"]');
+          record('Novo lançamento preenche o card de setembro e mantém PDF pendente',
+            septemberCard?.textContent.includes('PDF pendente') &&
+            septemberCard.textContent.includes(app.formatBRL(1375)) &&
+            septemberCard.textContent.includes(app.formatBRL(700)) &&
+            septemberCard.textContent.includes(app.formatBRL(900)) &&
+            !septemberCard.textContent.includes('Espelho PDF'));
+
+          app.localStorage.setItem(aiProviderKey, 'gemini');
+          app.localStorage.setItem(geminiKey, 'regression-test-key');
+          app.callStructuredExtraction = async () => ({
+            data: {
+              mes: 9, receitaFundeb: 2000, complementoVAAT: 200, complementoVAAF: 100,
+              complementoVAAR: 0, outrasReceitas: 50, aplicacoes: 25, saldoMes: 500,
+              despesasMes: 800, saldoAcumulado: 1100, aplicacao30: 240, aplicacao70: 560
+            },
+            engine: 'Teste IA'
+          });
+          doc.getElementById('cont-raw-text').value = 'Demonstrativo contábil de setembro de 2026.';
+          await app.extractDataWithAI('contadoria', true);
+          const extractedSeptemberCard = cardGrid.querySelector('[data-month="9"]');
+          record('Extração IA atualiza o card mensal sem duplicá-lo',
+            cardGrid.querySelectorAll('[data-month]').length === 12 &&
+            extractedSeptemberCard?.textContent.includes('PDF pendente') &&
+            extractedSeptemberCard.textContent.includes(app.formatBRL(2375)) &&
+            extractedSeptemberCard.textContent.includes(app.formatBRL(800)));
+        } finally {
+          app.callStructuredExtraction = originalStructuredExtractionForCards;
+          if (stateBeforeContadoriaCards === null) app.localStorage.removeItem(storageKey);
+          else app.localStorage.setItem(storageKey, stateBeforeContadoriaCards);
+          app.loadState();
+          app.renderAll();
+        }
 
         const validProposal = app.parseAppAIProposal('{"margins":{"top":18},"orientation":"portrait"}');
         record('Proposta permitida', validProposal.margins.top === 18 && validProposal.orientation === 'portrait');
@@ -107,6 +233,16 @@
 
         const quickActions = Array.from(doc.querySelectorAll('.topbar-quick-action'));
         record('Atalhos superiores têm nomes acessíveis', quickActions.length >= 2 && quickActions.every(button => button.getAttribute('aria-label') && button.title));
+        const topbarDestinations = [
+          { label: 'Ir para Contadoria e SIOPE', tab: 'contadoria' },
+          { label: 'Ir para Atas do CACS-FUNDEB', tab: 'atas' }
+        ];
+        const topbarNavigationWorks = topbarDestinations.every(destination => {
+          doc.querySelector(`.topbar-quick-action[aria-label="${destination.label}"]`)?.click();
+          return doc.getElementById(`tab-${destination.tab}`).classList.contains('active');
+        });
+        app.switchTab('dashboard');
+        record('Novos atalhos abrem Contadoria e Atas', topbarNavigationWorks);
         record('Área do corpo do modal permite rolagem interna', getComputedStyle(assistant.querySelector('.modal-body')).overflowY === 'auto');
 
         app.switchTab('timbrado');
@@ -124,6 +260,8 @@
           cardRect.left >= sheetRect.left && cardRect.right <= sheetRect.right;
         record('QR e legenda permanecem dentro da folha A4', qrContained);
         record('Fundo do QR preserva contraste branco', getComputedStyle(qrCard).backgroundColor === 'rgb(255, 255, 255)');
+        record('Dimensão do QR usa o token CSS compartilhado',
+          app.getQRCodeSize() === parseFloat(app.getComputedStyle(doc.documentElement).getPropertyValue('--qr-code-size')));
         record('Viewport móvel mostra um QR ou fallback acessível', hasSingleVisibleQROrFallback(app, qrBox));
         record('QR e legenda não se sobrepõem na viewport móvel', !rectsOverlap(qrRect, captionRect));
 
@@ -168,6 +306,8 @@
         const desktopCaptionRect = desktopQrCaption.getBoundingClientRect();
         const desktopSheetRect = doc.getElementById('a4-print-area').getBoundingClientRect();
         record('Layout adapta-se à viewport desktop', desktopViewport && actionRect.right <= app.innerWidth + 1);
+        record('Todos os modais cabem na viewport desktop', allModalsFitViewport(app, doc));
+        record('Ações superiores cabem sem sobrepor o título no desktop', topbarActionsFitViewport(app, doc));
         record('QR permanece dentro da folha A4 no desktop', desktopQrRect.left >= desktopSheetRect.left && desktopQrRect.right <= desktopSheetRect.right);
         record('Viewport desktop mostra um QR ou fallback acessível', hasSingleVisibleQROrFallback(app, desktopQrBox));
         record('QR e legenda não se sobrepõem na viewport desktop', !rectsOverlap(desktopQrBoxRect, desktopCaptionRect));

@@ -678,10 +678,11 @@
           renderQRFailure(qrBox);
         } else {
           try {
+            const qrSize = getQRCodeSize();
             new QRCode(qrBox, {
               text: protocol,
-              width: QR_CODE_SIZE,
-              height: QR_CODE_SIZE,
+              width: qrSize,
+              height: qrSize,
               colorDark: '#0A2E63',
               colorLight: '#FFFFFF',
               correctLevel: QRCode.CorrectLevel.M
@@ -769,9 +770,11 @@
     /* ===================================================================== */
     function openPdfDossierModal(mes) {
       const item = appState.anexosOficiais.find(a => a.mes === Number(mes));
-      if (!item) return;
+      if (!item || item.status === 'pending') return;
       document.getElementById('pdf-modal-title').textContent = `Espelho Oficial — ${item.mesNome}`;
-      document.getElementById('pdf-modal-subtitle').textContent = `${item.arquivo} (${item.paginas} páginas • ${item.dataProtocolo})`;
+      const pageCountLabel = Number(item.paginas) > 0 ? `${item.paginas} páginas` : 'contagem de páginas indisponível';
+      const protocolLabel = item.dataProtocolo || 'protocolo não informado';
+      document.getElementById('pdf-modal-subtitle').textContent = `${item.arquivo} (${pageCountLabel} • ${protocolLabel})`;
 
       const recRows = item.receitasDetalhe.map(r => `
         <tr>

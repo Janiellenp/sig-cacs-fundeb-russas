@@ -13,6 +13,9 @@
       { num: 12, nome: 'Dezembro', sigla: 'Dez' }
     ];
 
+    const MODAL_FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const modalReturnFocus = new WeakMap();
+
     function openModal(modalId) {
       const modal = document.getElementById(modalId);
       if (!modal) return;
