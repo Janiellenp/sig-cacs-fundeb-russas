@@ -1,3 +1,5 @@
+    const A4_AUDIT_FINDINGS_CHAR_LIMIT = 12000;
+
     function renderCruzamentoTab() {
       const tbody = document.getElementById('cruzamento-table-body');
       let mesesCruzados = 0;
@@ -32,13 +34,16 @@
           const diff = despC - despA;
           const saldoC = c ? Number(c.saldoAcumulado || 0) : 0;
           const saldoA = a ? Number(a.saldoAcumulado || 0) : 0;
-          const isPendingAta = (a.deliberacao || '').toLowerCase().includes('aguardando');
+          const deliberationText = (a.deliberacao || '').toLocaleLowerCase('pt-BR');
+          const isPendingAta = deliberationText.includes('aguardando') ||
+            deliberationText.includes('não identificada') ||
+            deliberationText.includes('nao identificada');
 
-          if (Math.abs(diff) > 0.05) totalDiv++;
+          if (Math.abs(diff) > FINANCIAL_COMPARISON_TOLERANCE_BRL) totalDiv++;
           if (isPendingAta) pendencias++;
 
-          let statusBadge = `<span class="badge badge-ok"><i class="fa-solid fa-check"></i> 100% Paridade</span>`;
-          if (Math.abs(diff) > 0.05) {
+          let statusBadge = `<span class="badge badge-ok"><i class="fa-solid fa-check"></i> Despesas comparadas em paridade</span>`;
+          if (Math.abs(diff) > FINANCIAL_COMPARISON_TOLERANCE_BRL) {
             statusBadge = `<span class="badge badge-err"><i class="fa-solid fa-triangle-exclamation"></i> Divergência (${formatBRL(Math.abs(diff))})</span>`;
           } else if (isPendingAta) {
             statusBadge = `<span class="badge badge-warn"><i class="fa-solid fa-clock"></i> Ata Pendente PDF</span>`;
@@ -49,7 +54,7 @@
               <td><strong>${m.nome}/2026</strong></td>
               <td class="text-right">${formatBRL(despC)}</td>
               <td class="text-right">${formatBRL(despA)}</td>
-              <td class="text-right" style="font-weight:800; color:${Math.abs(diff) > 0.05 ? 'var(--danger)' : 'var(--success)'};">${formatBRL(diff)}</td>
+              <td class="text-right" style="font-weight:800; color:${Math.abs(diff) > FINANCIAL_COMPARISON_TOLERANCE_BRL ? 'var(--danger)' : 'var(--success)'};">${formatBRL(diff)}</td>
               <td class="text-right">${formatBRL(saldoC)}</td>
               <td class="text-right">${formatBRL(saldoA)}</td>
               <td class="text-center">${statusBadge}</td>
@@ -100,7 +105,7 @@
         const vA = hasAValue ? Number(a[f.key]) : null;
         const hasValues = Number.isFinite(vC) && Number.isFinite(vA);
         const diff = hasValues ? vC - vA : null;
-        const hasDiff = diff !== null && Math.abs(diff) > 0.05;
+        const hasDiff = diff !== null && Math.abs(diff) > FINANCIAL_COMPARISON_TOLERANCE_BRL;
         return `
           <tr style="${hasDiff ? 'background:#FEF2F2;' : ''}">
             <td><strong>${f.label}</strong></td>
@@ -125,7 +130,7 @@
         Math.abs(cRevenue - aRevenue),
         Math.abs(Number(c.despesasMes || 0) - Number(a.despesasMes || 0)),
         Math.abs(Number(c.saldoAcumulado || 0) - Number(a.saldoAcumulado || 0))
-      ].some(diff => diff > 0.05);
+      ].some(diff => diff > FINANCIAL_COMPARISON_TOLERANCE_BRL);
       const conclusion = !hasContadoria || !hasAta
         ? 'PENDENTE DE CONFERÊNCIA: falta um dos registros de Contadoria ou Ata.'
         : hasDifference
@@ -153,12 +158,14 @@
         saveState();
       }
       ed.value = appState.pareceresMensais[m];
+      renderDocumentQualityControls();
     }
 
     function saveMonthlyParecerManual() {
       const m = Number(getFormField(['parecer-mes-select'], '8'));
       const ed = document.getElementById('parecer-mensal-editor');
       if (!ed) return;
+      markDocumentEdited(`parecer_mensal_${m}`);
       appState.pareceresMensais[m] = ed.value;
       saveState();
     }
@@ -497,10 +504,28 @@
         atas: 'RELATÓRIO ANALÍTICO DOS REGISTROS EM ATAS DO CACS-FUNDEB (11 INDICADORES)',
         cruzado: 'RELATÓRIO TÉCNICO DE AUDITORIA CRUZADA E INCONSISTÊNCIAS (CONTADORIA × ATAS)',
         parecer_mensal: `PARECER TÉCNICO MENSAL DO CACS-FUNDEB — ${MESES[Number(getFormField(['parecer-mes-select'], '8')) - 1].nome.toUpperCase()}/2026`,
-        parecer_anual: 'PARECER CONCLUSIVO ANUAL DO CACS-FUNDEB / CMER — EXERCÍCIO 2026'
+        parecer_anual: 'PARECER ANUAL PRELIMINAR DO CACS-FUNDEB / CMER — EXERCÍCIO 2026'
       };
 
       const docTitle = titlesMap[docType] || 'RELATÓRIO OFICIAL CACS-FUNDEB';
+      const qualityKey = getDocumentQualityKey(docType);
+      const qualityEntry = getDocumentQualityEntry(qualityKey);
+      const qualityStatus = qualityEntry.status || 'PENDENTE DE CONFERÊNCIA';
+      const qualityIsValid = qualityStatus === 'VALIDADO';
+      const qualityIsInvalid = qualityStatus === 'NÃO VALIDADO';
+      const qualityColor = qualityIsValid ? '#166534' : qualityIsInvalid ? '#991B1B' : '#92400E';
+      const qualityBackground = qualityIsValid ? '#DCFCE7' : qualityIsInvalid ? '#FEE2E2' : '#FEF3C7';
+      const independentReview = qualityEntry.independentReview;
+      const independentReviewHtml = independentReview
+        ? `<section class="document-independent-review" style="position:relative; z-index:2; margin-top:18px; padding:10px; border:1px solid #94A3B8; border-left:4px solid #1453A6; background:#F8FAFC;">
+            <h2 style="font-size:10pt; margin:0 0 6px; color:#0A2E63;">REVISÃO INDEPENDENTE — NÃO É VALIDAÇÃO FINAL</h2>
+            <p style="font-size:8.5pt; margin:0 0 6px;">${independentReview.provider
+              ? `Motor: ${escapeHTML(independentReview.provider)} • Data: ${escapeHTML(independentReview.reviewedAt || 'não registrada')}`
+              : 'Não executada: não há um segundo motor independente configurado.'}</p>
+            <pre style="white-space:pre-wrap; font:8.5pt/1.45 Arial,sans-serif; margin:0;">${escapeHTML(String(independentReview.findings || '').slice(0, A4_AUDIT_FINDINGS_CHAR_LIMIT))}</pre>
+            <p style="font-size:8pt; margin:6px 0 0;">A revisão automatizada não substitui a conferência humana nem a deliberação do Conselho.</p>
+          </section>`
+        : '';
       appState.signedDocsRegistry[protocol] = {
         protocol,
         title: docTitle,
@@ -629,14 +654,17 @@
             <tbody>${aRows}</tbody>
           </table>
         `;
+      } else if (docType === 'rreo_comparativo') {
+        const txt = appState.rreoComparativoIA || buildLocalRreoComparisonText();
+        bodyHtml = `<pre style="white-space:pre-wrap; font-family:'Inter', Arial, sans-serif; font-size:9.8pt; line-height:1.5;">${escapeHTML(txt)}</pre>`;
       } else if (docType === 'cruzado') {
-        bodyHtml = `<pre style="white-space:pre-wrap; font-family:'Inter', Arial, sans-serif; font-size:9.8pt; line-height:1.5;">${appState.relatorioCruzadoIA}</pre>`;
+        bodyHtml = `<pre style="white-space:pre-wrap; font-family:'Inter', Arial, sans-serif; font-size:9.8pt; line-height:1.5;">${escapeHTML(appState.relatorioCruzadoIA)}</pre>`;
       } else if (docType === 'parecer_mensal') {
         const m = Number(getFormField(['parecer-mes-select'], '8'));
         const txt = appState.pareceresMensais[m] || '';
-        bodyHtml = `<pre style="white-space:pre-wrap; font-family:'Inter', Arial, sans-serif; font-size:10pt; line-height:1.55;">${txt}</pre>`;
+        bodyHtml = `<pre style="white-space:pre-wrap; font-family:'Inter', Arial, sans-serif; font-size:10pt; line-height:1.55;">${escapeHTML(txt)}</pre>`;
       } else if (docType === 'parecer_anual') {
-        bodyHtml = `<pre style="white-space:pre-wrap; font-family:'Inter', Arial, sans-serif; font-size:10pt; line-height:1.55;">${appState.parecerAnual}</pre>`;
+        bodyHtml = `<pre style="white-space:pre-wrap; font-family:'Inter', Arial, sans-serif; font-size:10pt; line-height:1.55;">${escapeHTML(appState.parecerAnual)}</pre>`;
       }
 
       const letterheadDiv = (inst.timbradoImg && inst.timbradoModo === 'letterhead')
@@ -680,9 +708,14 @@
           ${docTitle}
         </div>
 
+        <div class="document-quality-banner" role="status" style="position:relative; z-index:2; color:${qualityColor}; background:${qualityBackground}; border:1px solid currentColor; padding:7px 10px; margin-bottom:12px; font-size:8.5pt; font-weight:700;">
+          STATUS DE CONFERÊNCIA: ${escapeHTML(qualityStatus)} — ${escapeHTML(qualityEntry.reason || 'A emissão não substitui a conferência das fontes originais e a deliberação do Conselho.')}
+        </div>
+
         <div class="a4-report-body" style="position:relative; z-index:2;">
           ${bodyHtml}
         </div>
+        ${independentReviewHtml}
 
         <footer class="a4-signature-footer">
           <div class="a4-signature-block">
@@ -759,6 +792,7 @@
             renderQRFailure(qrBox);
           }
         }
+        if (typeof renderDocumentQualityControls === 'function') renderDocumentQualityControls();
       }
     }
 

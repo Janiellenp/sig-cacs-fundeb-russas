@@ -117,6 +117,19 @@
         !rectsOverlap(titleRect, actionsRect) && buttonsFit;
     }
 
+    function qualityControlsFitViewport(app, doc) {
+      const panel = doc.getElementById('document-quality-human-status')?.closest('.form-grid');
+      if (!panel) return false;
+      const panelRect = panel.getBoundingClientRect();
+      const controls = Array.from(panel.querySelectorAll('button, select, input, pre'));
+      return panelRect.left >= 0 && panelRect.right <= app.innerWidth + 1 &&
+        controls.every(control => {
+          const rect = control.getBoundingClientRect();
+          return rect.left >= panelRect.left - 1 && rect.right <= panelRect.right + 1 &&
+            rect.width <= app.innerWidth + 1;
+        });
+    }
+
     frame.addEventListener('load', async () => {
       if (hasRun) return;
       hasRun = true;
@@ -137,6 +150,126 @@
         record('Ações superiores acessíveis cabem sem sobrepor o título no mobile',
           topbarActionsFitViewport(app, doc) &&
           Array.from(doc.querySelectorAll('.topbar-actions button')).every(button => button.getAttribute('aria-label') || button.textContent.trim()));
+        const documentPolicyPrompt = app.buildDocumentQualityPrompt('Tarefa de teste');
+        record('Política documental compartilhada exige fontes, clareza, limitações e revisão humana',
+          documentPolicyPrompt.includes('hierarquia de evidências') &&
+          documentPolicyPrompt.includes('DADO NÃO DISPONÍVEL NA DOCUMENTAÇÃO ANALISADA.') &&
+          documentPolicyPrompt.includes('três níveis') &&
+          documentPolicyPrompt.includes('sem conferência humana documentada'));
+        record('A4 exibe status de conferência pendente por padrão',
+          doc.querySelector('.document-quality-banner')?.textContent.includes('PENDENTE DE CONFERÊNCIA') &&
+          typeof app.reviewCurrentDocumentAI === 'function' &&
+          typeof app.recordHumanDocumentValidation === 'function');
+        record('Painel de conferência documental cabe na viewport móvel',
+          qualityControlsFitViewport(app, doc));
+        const stateBeforeReviewAppendix = app.localStorage.getItem(storageKey);
+        const reportSelector = doc.getElementById('report-doc-selector');
+        const originalDocumentType = reportSelector.value;
+        try {
+          reportSelector.value = 'rreo_comparativo';
+          app.eval(`appState.documentQuality = appState.documentQuality || {};
+            appState.documentQuality.rreo_comparativo = {
+              ...(appState.documentQuality.rreo_comparativo || {}),
+              independentReview: {
+                provider: 'Motor de teste',
+                reviewedAt: '2026-12-16',
+                findings: 'Revisão <img src=x onerror=alert(1)> deve aparecer como texto.'
+              }
+            };`);
+          app.renderA4Preview();
+          const reviewAppendix = doc.querySelector('#a4-print-area .document-independent-review');
+          record('A4 inclui revisão independente sem interpretar achados como HTML',
+            reviewAppendix?.textContent.includes('Motor de teste') &&
+            reviewAppendix.textContent.includes('<img src=x onerror=alert(1)>') &&
+            reviewAppendix.querySelector('img') === null);
+        } finally {
+          if (stateBeforeReviewAppendix === null) app.localStorage.removeItem(storageKey);
+          else app.localStorage.setItem(storageKey, stateBeforeReviewAppendix);
+          app.loadState();
+          reportSelector.value = originalDocumentType;
+          app.renderA4Preview();
+        }
+
+        const originalCallGemini = app.callGeminiAPI;
+        let capturedPolicyPrompt = '';
+        try {
+          app.localStorage.setItem(aiProviderKey, 'gemini');
+          app.callGeminiAPI = async prompt => {
+            capturedPolicyPrompt = prompt;
+            return 'Teste';
+          };
+          await app.callAuditAI('Teste de aplicação global.');
+          record('Geração documental aplica a política central antes de chamar o motor',
+            capturedPolicyPrompt.includes('Teste de aplicação global.') &&
+            capturedPolicyPrompt.includes('POLÍTICA GLOBAL DE QUALIDADE DOCUMENTAL'));
+        } finally {
+          app.callGeminiAPI = originalCallGemini;
+        }
+        const copilotKey = 'sig_cacs_copilot_token';
+        const originalCopilotKey = app.localStorage.getItem(copilotKey);
+        let unavailableReview;
+        try {
+          app.localStorage.setItem(aiProviderKey, 'gemini');
+          app.localStorage.removeItem(copilotKey);
+          unavailableReview = await app.reviewDocumentWithIndependentEngine('documento_teste', 'Conteúdo de teste.');
+        } finally {
+          if (originalCopilotKey === null) app.localStorage.removeItem(copilotKey);
+          else app.localStorage.setItem(copilotKey, originalCopilotKey);
+        }
+        record('Sem segundo motor, a auditoria não afirma validação e permanece pendente',
+          unavailableReview?.provider === null &&
+          unavailableReview.findings.includes('A conferência permanece pendente'));
+
+        const stateBeforeQualityChanges = app.localStorage.getItem(storageKey);
+        try {
+          app.markDocumentEdited('rreo_comparativo');
+          app.saveState();
+          const editedState = JSON.parse(app.localStorage.getItem(storageKey));
+          record('Edição manual arquiva a versão anterior e retorna o status a pendente',
+            editedState.documentHistory.some(version =>
+              version.documentKey === 'rreo_comparativo' && version.content.length > 0) &&
+            editedState.documentQuality.rreo_comparativo.status === 'PENDENTE DE CONFERÊNCIA');
+
+          app.syncMultipleAtaRecords([{
+            mes: 11, receitaFundeb: 100, complementoVAAT: 10, complementoVAAF: 5, complementoVAAR: 1,
+            outrasReceitas: 2, aplicacoes: 3, saldoMes: 80, despesasMes: 41, saldoAcumulado: 1000,
+            aplicacao30: 12, aplicacao70: 29
+          }], 'Ata teste novembro.pdf', 'Teste', 'Ata de novembro sem deliberação identificável.', { pageCount: 1 });
+          const extractionState = JSON.parse(app.localStorage.getItem(storageKey));
+          const localFallback = app.parseLocal11Fields('Ata de novembro de 2026.', 'atas', 11);
+          record('Extração de Ata não inventa aprovação nem paridade sem Contadoria',
+            extractionState.atas[11].deliberacao.includes('Deliberação não identificada') &&
+            extractionState.pareceresMensais[11].includes('PENDENTE DE CONFERÊNCIA') &&
+            !extractionState.pareceresMensais[11].includes('APROVAÇÃO REGULAR') &&
+            extractionState.atasAnexadas.find(card => card.mesesCobertos.includes(11))
+              .statusAuditoria.includes('AGUARDANDO CONFRONTO') &&
+            localFallback.deliberacao.includes('Deliberação não identificada'));
+        } finally {
+          if (stateBeforeQualityChanges === null) app.localStorage.removeItem(storageKey);
+          else app.localStorage.setItem(storageKey, stateBeforeQualityChanges);
+          app.loadState();
+          app.renderAll();
+        }
+
+          const stateBeforeHumanValidation = app.localStorage.getItem(storageKey);
+          try {
+            doc.getElementById('report-doc-selector').value = 'dossie_anexos';
+            app.renderA4Preview();
+            doc.getElementById('document-quality-human-status').value = 'VALIDADO';
+            doc.getElementById('document-quality-human-confirm').checked = true;
+            app.recordHumanDocumentValidation();
+            const humanValidated = doc.querySelector('.document-quality-banner')?.textContent.includes('VALIDADO —');
+            app.eval('appState.contadoria[1].receitaFundeb += 1;');
+            app.renderA4Preview();
+            const sourceChangeInvalidated = doc.querySelector('.document-quality-banner')?.textContent.includes('PENDENTE DE CONFERÊNCIA');
+            record('Status validado exige confirmação humana e expira após mudança da base',
+              humanValidated && sourceChangeInvalidated);
+          } finally {
+            if (stateBeforeHumanValidation === null) app.localStorage.removeItem(storageKey);
+            else app.localStorage.setItem(storageKey, stateBeforeHumanValidation);
+            app.loadState();
+            app.renderAll();
+          }
 
         const fifthSiope = app.getDefaultState().siopeBimestres.find(item => item.bimestre === 5);
         record('Base oficial contém o recibo SIOPE do 5º bimestre',
@@ -148,6 +281,26 @@
           Boolean(doc.getElementById('siope-report-file')) &&
           Boolean(doc.getElementById('siope-report-search')) &&
           Boolean(doc.getElementById('siope-report-search-results')));
+        const officialRreo = app.getDefaultState().rreoRelatorios.find(item => item.id === 'rreo-5-bimestre-2026');
+        const rreoComparison = app.buildLocalRreoComparisonText();
+        record('Base oficial inclui o RREO municipal do 5º bimestre com fonte e indicadores',
+          officialRreo?.codigoMunicipio === '231180' &&
+          officialRreo?.dataReferencia === '31/10/2026' &&
+          officialRreo?.indicadoresEducacao?.mde?.percentual === 10.62 &&
+          officialRreo?.indicadoresEducacao?.magisterio70?.percentual === 66.64 &&
+          officialRreo?.arquivoUrl?.includes('/arquivos/3010/'));
+        record('Comparativo RREO/SIOPE mostra diferenças em pontos percentuais sem declarar erro',
+          rreoComparison.includes('RREO 10,62% | SIOPE 20,52% | diferença RREO−SIOPE -9,90 p.p.') &&
+          rreoComparison.includes('RREO 66,64% | SIOPE 66,79% | diferença RREO−SIOPE -0,15 p.p.') &&
+          rreoComparison.includes('não comprova erro ou irregularidade'));
+        record('Comparativo reconhece saldo de abertura conciliado e Ata de outubro pendente',
+          rreoComparison.includes('coincide com o saldo anterior da prestação de contas de outubro') &&
+          rreoComparison.includes('Ata assinada de outubro não consta anexada'));
+        record('Interface oferece busca oficial e relatório comparativo em A4',
+          Boolean(doc.getElementById('rreo-comparativo-editor')) &&
+          Array.from(doc.getElementById('report-doc-selector')?.options || [])
+            .some(option => option.value === 'rreo_comparativo') &&
+          typeof app.generateRreoComparisonAI === 'function');
 
         const officialDataset = app.getDefaultState();
         const initialDiagnosis = doc.getElementById('ai-radar-output')?.textContent || '';
@@ -176,6 +329,8 @@
         const legacyFinanceState = app.getDefaultState();
         legacyFinanceState.balanceteIA = app.buildLocalBalanceteText()
           .replace('(JANEIRO A OUTUBRO)', '(JANEIRO A AGOSTO)');
+        delete legacyFinanceState.rreoRelatorios;
+        delete legacyFinanceState.rreoComparativoIA;
         delete legacyFinanceState.contadoria[10];
         delete legacyFinanceState.atas[9];
         legacyFinanceState.anexosOficiais = legacyFinanceState.anexosOficiais.filter(item => item.mes < 10);
@@ -196,6 +351,23 @@
           migratedTotals.incompleteBreakdownMonths.includes(9) &&
           migratedBalancetePeriod === 'OUTUBRO' &&
           migratedBalancete.includes('23.635.612,59'));
+        record('Migração restaura o RREO e inicializa o comparativo sem perder dados anteriores',
+          migratedFinanceState.rreoRelatorios?.some(item => item.id === 'rreo-5-bimestre-2026') &&
+          migratedFinanceState.rreoComparativoIA?.includes('RREO × SIOPE × CACS-FUNDEB') &&
+          migratedFinanceState.rreoComparativoVersion === 1 &&
+          migratedFinanceState.contadoria[10]?.saldoAcumulado === 23635612.59);
+        const manualRreoState = app.getDefaultState();
+        manualRreoState.rreoComparativoIA = 'Relatório comparativo editado manualmente.';
+        manualRreoState.rreoComparativoManual = true;
+        app.localStorage.setItem(storageKey, JSON.stringify(manualRreoState));
+        app.loadState();
+        const preservedManualRreo = JSON.parse(app.localStorage.getItem(storageKey));
+        record('Migração preserva edição manual do comparativo RREO',
+          preservedManualRreo.rreoComparativoIA === 'Relatório comparativo editado manualmente.' &&
+          preservedManualRreo.rreoComparativoManual === true);
+        app.localStorage.setItem(storageKey, JSON.stringify(migratedFinanceState));
+        app.loadState();
+        app.renderAll();
 
         const stateBeforeSiope = app.localStorage.getItem(storageKey);
         const providerBeforeSiope = app.localStorage.getItem(aiProviderKey);
@@ -611,6 +783,8 @@
         const desktopCaptionRect = desktopQrCaption.getBoundingClientRect();
         const desktopSheetRect = doc.getElementById('a4-print-area').getBoundingClientRect();
         record('Layout adapta-se à viewport desktop', desktopViewport && actionRect.right <= app.innerWidth + 1);
+        record('Painel de conferência documental cabe na viewport desktop',
+          qualityControlsFitViewport(app, doc));
         record('Todos os modais cabem na viewport desktop', allModalsFitViewport(app, doc));
         record('Ações superiores cabem sem sobrepor o título no desktop', topbarActionsFitViewport(app, doc));
         record('QR permanece dentro da folha A4 no desktop', desktopQrRect.left >= desktopSheetRect.left && desktopQrRect.right <= desktopSheetRect.right);
@@ -646,7 +820,9 @@
           await app.downloadStandaloneDesktopApp();
           const standaloneHtml = await standaloneBlob.text();
           const standaloneDoc = new DOMParser().parseFromString(standaloneHtml, 'text/html');
-          const localScriptReferences = ['data.js', 'app.js', 'ai.js', 'reports.js']
+          const localScriptReferences = [
+            'data.js', 'app.js', 'ai-document-quality.js', 'ai.js', 'ai-extraction.js', 'reports.js'
+          ]
             .some(modulePath => standaloneDoc.querySelector(`script[src="${modulePath}"]`));
           const hasInlineSiopePdf = standaloneHtml.includes('data:application/pdf;base64,');
           const hasUnresolvedSiopeAsset = standaloneHtml.includes("arquivoUrl: 'assets/SIOPE-5-BIMESTRE-2026.pdf'");

@@ -1,11 +1,13 @@
-const CACHE_NAME = 'sig-cacs-fundeb-v24';
+const CACHE_NAME = 'sig-cacs-fundeb-v28';
 const APP_FILES = [
   './',
   './index.html',
   './styles.css',
   './data.js',
   './app.js',
+  './ai-document-quality.js',
   './ai.js',
+  './ai-extraction.js',
   './reports.js',
   './assets/PAPEL-TIMBRADO-CMER-2026.png',
   './assets/SIOPE-5-BIMESTRE-2026.pdf',

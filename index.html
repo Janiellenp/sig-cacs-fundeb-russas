@@ -16,7 +16,7 @@
   <link id="pwa-manifest-link" rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 70'%3E%3Cpath d='M32 3L58 13V34C58 50.5 46.8 62.6 32 67C17.2 62.6 6 50.5 6 34V13L32 3Z' fill='%231453A6' stroke='%23FACC15' stroke-width='3'/%3E%3Cpath d='M11 36H53V43H11V36Z' fill='%23F97316'/%3E%3Cpath d='M11 43H53V49H11V43Z' fill='%23FACC15'/%3E%3C/svg%3E" />
 
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
 </head>
 <body>
   <div class="app-container">
@@ -884,14 +884,30 @@
                   Parecer Técnico de Auditoria Cruzada (IA)
                 </h2>
               </div>
+              <button type="button" class="secondary-button" onclick="generateRreoComparisonAI()" title="Pesquisar fontes oficiais de 2026 e comparar com os documentos do Conselho">
+                <i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i>
+                <span>Pesquisar e comparar RREO, SIOPE e CACS</span>
+              </button>
             </div>
-            <textarea id="relatorio-cruzado-editor" class="form-control" rows="15" oninput="appState.relatorioCruzadoIA = this.value; saveState();"></textarea>
+            <textarea id="relatorio-cruzado-editor" class="form-control" rows="15" oninput="markDocumentEdited('cruzado'); appState.relatorioCruzadoIA = this.value; saveState();"></textarea>
+          </div>
+          <div class="dashboard-card">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">
+                  <i class="fa-solid fa-scale-balanced" style="color:var(--semed-orange);"></i>
+                  Comparativo de fontes oficiais do exercício 2026
+                </h2>
+                <p class="section-subtitle">RREO × SIOPE × Contadoria/Atas; diferenças exigem validação antes de qualquer conclusão.</p>
+              </div>
+            </div>
+            <textarea id="rreo-comparativo-editor" class="form-control" rows="18" oninput="markDocumentEdited('rreo_comparativo'); appState.rreoComparativoIA = this.value; appState.rreoComparativoManual = true; saveState();"></textarea>
           </div>
         </div>
       </section>
 
       <!-- ================================================================= -->
-      <!-- ABA 5: PARECERES MENSAIS & CONCLUSIVO ANUAL IA                    -->
+      <!-- ABA 5: PARECERES MENSAIS & PRELIMINAR ANUAL IA                    -->
       <!-- ================================================================= -->
       <section id="tab-pareceres" class="tab-section">
         <div class="grid-2">
@@ -926,16 +942,16 @@
               <div>
                 <h2 class="section-title">
                   <i class="fa-solid fa-award" style="color:var(--semed-orange);"></i>
-                  Parecer Conclusivo Anual do CACS-FUNDEB (Exercício 2026)
+                  Parecer Anual Preliminar do CACS-FUNDEB (Exercício 2026)
                 </h2>
-                <p class="section-subtitle">Consolidação anual para encaminhamento ao TCE-CE, FNDE/SIOPE e Poder Executivo</p>
+                <p class="section-subtitle">Consolidação parcial do exercício em andamento; não substitui o parecer final nem a deliberação do Conselho</p>
               </div>
             </div>
 
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
               <button class="orange-button" onclick="generateAnnualParecerAI()">
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <span>Gerar Parecer Conclusivo Anual IA</span>
+                <span>Gerar Parecer Anual Preliminar IA</span>
               </button>
               <button class="primary-button" onclick="openOfficialReport('parecer_anual')">
                 <i class="fa-solid fa-qrcode"></i>
@@ -943,7 +959,7 @@
               </button>
             </div>
 
-            <textarea id="parecer-anual-editor" class="form-control" rows="16" oninput="appState.parecerAnual = this.value; saveState();"></textarea>
+            <textarea id="parecer-anual-editor" class="form-control" rows="16" oninput="markDocumentEdited('parecer_anual'); appState.parecerAnual = this.value; saveState();"></textarea>
           </div>
         </div>
       </section>
@@ -959,7 +975,7 @@
                 <i class="fa-solid fa-stamp" style="color:var(--russas-blue);"></i>
                 Configuração Institucional, Papel Timbrado A4 e Assinatura Oficial
               </h2>
-              <p class="section-subtitle">Todos os pareceres e relatórios são assinados pelo Administrador com QR Code de Validação</p>
+              <p class="section-subtitle">Documentos com protocolo QR e status explícito de conferência; validação humana é registrada separadamente</p>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
               <button class="orange-button" onclick="window.print()">
@@ -1055,13 +1071,55 @@
                 <option value="dossie_anexos">0A. Dossiê das Prestações de Contas + SIOPE (dados cadastrados)</option>
                 <option value="siope_evolucao">0B. Relatório Evolutivo SIOPE / FNDE (1º ao 5º Bimestre)</option>
                 <option value="balancete">0C. Balancete Consolidado da Contadoria (IA — mês mais recente)</option>
-                <option value="dossie_atas">0D. Dossiê das Atas Lavradas (Jan–Dez/2026) + Paridade</option>
+                <option value="rreo_comparativo">0D. Comparativo RREO × SIOPE × CACS (2026)</option>
+                <option value="dossie_atas">0E. Dossiê das Atas Lavradas (Jan–Dez/2026) + Paridade</option>
                 <option value="contadoria">1. Relatório Individual dos Demonstrativos da Contadoria</option>
                 <option value="atas">2. Relatório Individual das Atas de Prestação de Contas</option>
                 <option value="cruzado">3. Relatório Cruzado de Auditoria e Inconsistências</option>
                 <option value="parecer_mensal">4. Parecer Mensal Selecionado (Baseado na Ata)</option>
-                <option value="parecer_anual">5. Parecer Conclusivo Anual (Exercício 2026)</option>
+                <option value="parecer_anual">5. Parecer Anual Preliminar (Exercício 2026)</option>
               </select>
+            </div>
+          </div>
+          <div class="form-grid" style="align-items:end; margin:0 0 16px; padding:12px; border:1px solid var(--border-light); border-radius:8px; background:#F8FAFC;">
+            <div class="form-group">
+              <button class="secondary-button" type="button" onclick="reviewCurrentDocumentAI()">
+                <i class="fa-solid fa-magnifying-glass-chart"></i>
+                <span>Auditar documento com segundo motor</span>
+              </button>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="document-quality-human-status">Status após conferência humana</label>
+              <select id="document-quality-human-status" class="form-control">
+                <option value="PENDENTE DE CONFERÊNCIA">PENDENTE DE CONFERÊNCIA</option>
+                <option value="VALIDADO COM RESSALVAS">VALIDADO COM RESSALVAS</option>
+                <option value="VALIDADO">VALIDADO</option>
+                <option value="NÃO VALIDADO">NÃO VALIDADO</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; line-height:1.45;">
+                <input id="document-quality-human-confirm" type="checkbox" style="margin-top:3px;" />
+                <span>Confirmo que conferi fontes, cálculos, referências, limitações e recomendações deste documento.</span>
+              </label>
+              <button class="primary-button" type="button" onclick="recordHumanDocumentValidation()" style="margin-top:8px;">
+                Registrar conferência humana
+              </button>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="document-history-selector">Versões anteriores deste documento</label>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <select id="document-history-selector" class="form-control" style="min-width:220px; flex:1;">
+                  <option value="">Nenhuma versão arquivada</option>
+                </select>
+                <button class="secondary-button" type="button" onclick="showArchivedDocumentVersion()">Ver versão</button>
+              </div>
+            </div>
+            <div class="form-group" style="grid-column:1 / -1;">
+              <pre id="document-quality-review-output" role="status" style="white-space:pre-wrap; margin:0; max-height:180px; overflow:auto; font:12px/1.5 Arial,sans-serif;">PENDENTE DE CONFERÊNCIA</pre>
+            </div>
+            <div class="form-group" style="grid-column:1 / -1;">
+              <pre id="document-history-output" aria-label="Conteúdo da versão arquivada" style="white-space:pre-wrap; margin:0; max-height:240px; overflow:auto; font:12px/1.5 Arial,sans-serif;"></pre>
             </div>
           </div>
         </div>
@@ -1306,9 +1364,11 @@
   <!-- ===================================================================== -->
   <!-- SCRIPT COMPLETO: DADOS OFICIAIS RUSSAS, MOTOR IA, GRÁFICOS E QR CODE  -->
   <!-- ===================================================================== -->
-  <script src="data.js?v=22"></script>
-<script src="app.js?v=22"></script>
-<script src="ai.js?v=22"></script>
-<script src="reports.js?v=22"></script>
+  <script src="data.js?v=24"></script>
+  <script src="app.js?v=24"></script>
+  <script src="ai-document-quality.js?v=24"></script>
+  <script src="ai.js?v=24"></script>
+  <script src="ai-extraction.js?v=24"></script>
+  <script src="reports.js?v=24"></script>
 </body>
 </html>

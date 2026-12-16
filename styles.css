@@ -27,6 +27,11 @@
       --radius-lg: 14px;
       --space-control: 8px;
       --modal-padding: 20px;
+      --modal-inline-padding: 20px;
+      --modal-max-width: 820px;
+      --modal-max-height: 900px;
+      --modal-backdrop-inset: 12px;
+      --modal-viewport-inset: 24px;
       --qr-code-size: 88px;
       font-family: 'Inter', Arial, sans-serif;
       color: var(--text-main);
@@ -639,8 +644,10 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-        max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      padding: max(var(--modal-backdrop-inset), env(safe-area-inset-top))
+        max(var(--modal-backdrop-inset), env(safe-area-inset-right))
+        max(var(--modal-backdrop-inset), env(safe-area-inset-bottom))
+        max(var(--modal-backdrop-inset), env(safe-area-inset-left));
       overflow-y: auto;
       overscroll-behavior: contain;
     }
@@ -652,9 +659,9 @@
     .modal-box {
       background: #FFFFFF;
       border-radius: 16px;
-      width: min(100%, 820px);
-      max-height: min(90vh, 900px);
-      max-height: min(90dvh, 900px);
+      width: min(100%, var(--modal-max-width));
+      max-height: min(90vh, var(--modal-max-height));
+      max-height: min(90dvh, var(--modal-max-height));
       min-height: 0;
       display: flex;
       flex-direction: column;
@@ -665,7 +672,7 @@
     .modal-header {
       background: linear-gradient(135deg, var(--russas-blue-dark), var(--russas-blue));
       color: #FFFFFF;
-      padding: 16px 20px;
+      padding: 16px var(--modal-inline-padding);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -687,7 +694,7 @@
     }
 
     .modal-footer {
-      padding: 12px 20px;
+      padding: 12px var(--modal-inline-padding);
       background: #F8FAFC;
       border-top: 1px solid var(--border-light);
       display: flex;
@@ -1037,15 +1044,20 @@
       }
 
       .modal-box {
-        max-height: calc(100vh - 24px);
-        max-height: calc(100dvh - 24px);
+        max-height: calc(100vh - var(--modal-viewport-inset));
+        max-height: calc(100dvh - var(--modal-viewport-inset));
+      }
+
+      :root {
+        --modal-padding: 14px;
+        --modal-inline-padding: 14px;
       }
 
       .modal-header,
       .modal-body,
       .modal-footer {
-        padding-left: 14px;
-        padding-right: 14px;
+        padding-left: var(--modal-inline-padding);
+        padding-right: var(--modal-inline-padding);
       }
     }
 
@@ -1077,14 +1089,18 @@
       }
 
       .modal-backdrop {
-        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
-          max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+        --modal-backdrop-inset: 8px;
+        --modal-viewport-inset: 16px;
+        padding: max(var(--modal-backdrop-inset), env(safe-area-inset-top))
+          max(var(--modal-backdrop-inset), env(safe-area-inset-right))
+          max(var(--modal-backdrop-inset), env(safe-area-inset-bottom))
+          max(var(--modal-backdrop-inset), env(safe-area-inset-left));
       }
 
       .modal-box {
         border-radius: 12px;
-        max-height: calc(100vh - 16px);
-        max-height: calc(100dvh - 16px);
+        max-height: calc(100vh - var(--modal-viewport-inset));
+        max-height: calc(100dvh - var(--modal-viewport-inset));
       }
 
       .modal-footer {

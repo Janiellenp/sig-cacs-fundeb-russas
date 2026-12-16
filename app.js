@@ -2,7 +2,14 @@
     const API_KEY_STORAGE = 'sig_cacs_gemini_api_key';
     const COPILOT_KEY_STORAGE = 'sig_cacs_copilot_token';
     const AI_PROVIDER_STORAGE = 'sig_cacs_ai_provider';
-    const APP_MODULES = Object.freeze(['data.js', 'app.js', 'ai.js', 'reports.js']);
+    const APP_MODULES = Object.freeze([
+      'data.js',
+      'app.js',
+      'ai-document-quality.js',
+      'ai.js',
+      'ai-extraction.js',
+      'reports.js'
+    ]);
     const REPORT_MARGIN_DEFAULTS = Object.freeze({ top: 40, right: 15, bottom: 30, left: 15 });
     const REPORT_MARGIN_LIMITS = Object.freeze({
       top: Object.freeze({ min: 20, max: 80 }),
@@ -10,6 +17,8 @@
       left: Object.freeze({ min: 10, max: 50 }),
       right: Object.freeze({ min: 10, max: 50 })
     });
+    const FINANCIAL_COMPARISON_TOLERANCE_BRL = 0.05;
+    const MAX_TRANSCRIPT_SUMMARY_CHARS = 600;
     const AI_RETRY_DELAYS_MS = Object.freeze([1000, 2000, 4000]);
     const TOAST_VISIBLE_DURATION_MS = 3600;
     const TOAST_FADE_DURATION_MS = 250;
@@ -143,7 +152,8 @@
           ? existing.deliberacoes
           : ['Arquivo anexado; aguardando leitura e revisão dos dados.'],
         statusAuditoria: 'ARQUIVO ANEXADO — AGUARDANDO LEITURA/REVISÃO',
-        transcricaoResumo: (fileCtx.extractedText || (hasPreviousFile ? existing.transcricaoResumo : 'Arquivo anexado. Aguardando leitura da Ata.')).slice(0, 600)
+        transcricaoResumo: (fileCtx.extractedText || (hasPreviousFile ? existing.transcricaoResumo : 'Arquivo anexado. Aguardando leitura da Ata.'))
+          .slice(0, MAX_TRANSCRIPT_SUMMARY_CHARS)
       };
       if (existingIndex >= 0) appState.atasAnexadas[existingIndex] = card;
       else appState.atasAnexadas.push(card);
@@ -156,10 +166,20 @@
     function loadState() {
       let institutionMigrated = false;
       let siopeMigrated = false;
+      let rreoMigrated = false;
+      let documentQualityMigrated = false;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           appState = JSON.parse(raw);
+          if (!appState.documentQuality || typeof appState.documentQuality !== 'object') {
+            appState.documentQuality = {};
+            documentQualityMigrated = true;
+          }
+          if (!Array.isArray(appState.documentHistory)) {
+            appState.documentHistory = [];
+            documentQualityMigrated = true;
+          }
           if (!appState.instituicao) {
             appState.instituicao = getDefaultState().instituicao;
             institutionMigrated = true;
@@ -187,6 +207,19 @@
             appState.siopeRelatorios = [];
             siopeMigrated = true;
           }
+          if (!Array.isArray(appState.rreoRelatorios)) {
+            appState.rreoRelatorios = JSON.parse(JSON.stringify(OFFICIAL_RREO_REPORTS_2026));
+            rreoMigrated = true;
+          } else {
+            const rreoById = new Map(appState.rreoRelatorios.map(item => [item.id, item]));
+            OFFICIAL_RREO_REPORTS_2026.forEach(item => {
+              if (!rreoById.has(item.id)) {
+                rreoById.set(item.id, JSON.parse(JSON.stringify(item)));
+                rreoMigrated = true;
+              }
+            });
+            appState.rreoRelatorios = Array.from(rreoById.values());
+          }
           if (!appState.atasAnexadas) appState.atasAnexadas = JSON.parse(JSON.stringify(OFFICIAL_ATAS_ATTACHMENTS_2026));
           if (!appState.signedDocsRegistry) appState.signedDocsRegistry = {};
         } else {
@@ -207,10 +240,26 @@
       const isLocalBalancete = balanceteText.startsWith(`${localBalancetePrefix} (JANEIRO A `) &&
         balanceteText.includes('\n----------------------------------------------------------------------------------------\n1. RECEITAS CONSOLIDADAS');
       const balanceteMigrated = isLocalBalancete && currentBalancetePeriod !== latestBalancetePeriod;
-      if (balanceteMigrated) appState.balanceteIA = buildLocalBalanceteText();
+      if (balanceteMigrated) {
+        archiveDocumentVersion('balancete', appState.balanceteIA, 'migração da versão do relatório');
+        appState.balanceteIA = buildLocalBalanceteText();
+        markDocumentQualityPending('balancete', 'Relatório local atualizado durante migração; conferir antes de validar.');
+        documentQualityMigrated = true;
+      }
       if (!appState.relatorioCruzadoIA) appState.relatorioCruzadoIA = buildLocalCrossAuditText();
       if (!appState.parecerAnual) appState.parecerAnual = buildLocalAnnualParecerText();
-      if (institutionMigrated || attachmentsMigrated || officialDocumentsMigrated || ataCardsMigrated || siopeMigrated || balanceteMigrated) saveState();
+      if (!appState.rreoComparativoIA ||
+          (appState.rreoComparativoManual !== true &&
+            Number(appState.rreoComparativoVersion || 0) < RREO_COMPARISON_VERSION)) {
+        archiveDocumentVersion('rreo_comparativo', appState.rreoComparativoIA, 'migração da versão do comparativo');
+        appState.rreoComparativoIA = buildLocalRreoComparisonText();
+        appState.rreoComparativoVersion = RREO_COMPARISON_VERSION;
+        appState.rreoComparativoManual = false;
+        markDocumentQualityPending('rreo_comparativo', 'Comparativo atualizado durante migração; conferir fontes e cálculos.');
+        documentQualityMigrated = true;
+        rreoMigrated = true;
+      }
+      if (institutionMigrated || attachmentsMigrated || officialDocumentsMigrated || ataCardsMigrated || siopeMigrated || rreoMigrated || balanceteMigrated || documentQualityMigrated) saveState();
     }
 
     function saveState() {
@@ -359,8 +408,12 @@
       appState.siopeBimestres.sort((a, b) => Number(a.bimestre) - Number(b.bimestre));
       report.status = 'integrated';
       report.integradoEm = new Date().toISOString();
+      archiveDocumentVersion('balancete', appState.balanceteIA, 'integração de dados SIOPE');
+      archiveDocumentVersion('parecer_anual', appState.parecerAnual, 'integração de dados SIOPE');
       appState.balanceteIA = buildLocalBalanceteText();
       appState.parecerAnual = buildLocalAnnualParecerText();
+      markDocumentQualityPending('balancete', 'Dados SIOPE integrados; revisar a atualização do relatório.');
+      markDocumentQualityPending('parecer_anual', 'Dados SIOPE integrados; revisar a atualização do parecer.');
       saveState();
       renderAll();
       showToast(`Relatório SIOPE do ${record.bimestre}º bimestre integrado aos documentos oficiais.`);
@@ -844,9 +897,15 @@
         aplicacao30: parseCurrencyInput(getFormField(['cont-30'], '0')),
         aplicacao70: parseCurrencyInput(getFormField(['cont-70'], '0'))
       };
+      archiveDocumentVersion('balancete', appState.balanceteIA, 'atualização após lançamento da Contadoria');
+      archiveDocumentVersion('cruzado', appState.relatorioCruzadoIA, 'atualização após lançamento da Contadoria');
+      archiveDocumentVersion('parecer_anual', appState.parecerAnual, 'atualização após lançamento da Contadoria');
       appState.balanceteIA = buildLocalBalanceteText();
       appState.relatorioCruzadoIA = buildLocalCrossAuditText();
       appState.parecerAnual = buildLocalAnnualParecerText();
+      ['balancete', 'cruzado', 'parecer_anual'].forEach(key =>
+        markDocumentQualityPending(key, 'Dados da Contadoria alterados; versão local atualizada e pendente de conferência.')
+      );
       saveState();
       renderAll();
       showToast(`Demonstrativo de ${MESES[m - 1].nome}/2026 salvo na Contadoria!`);
@@ -976,9 +1035,15 @@
           ? [appState.atas[m].deliberacao]
           : attachedCard.deliberacoes;
       }
+      archiveDocumentVersion('cruzado', appState.relatorioCruzadoIA, 'atualização após lançamento de Ata');
+      archiveDocumentVersion('balancete', appState.balanceteIA, 'atualização após lançamento de Ata');
+      archiveDocumentVersion('parecer_anual', appState.parecerAnual, 'atualização após lançamento de Ata');
       appState.relatorioCruzadoIA = buildLocalCrossAuditText();
       appState.balanceteIA = buildLocalBalanceteText();
       appState.parecerAnual = buildLocalAnnualParecerText();
+      ['cruzado', 'balancete', 'parecer_anual'].forEach(key =>
+        markDocumentQualityPending(key, 'Dados de Ata alterados; versão local atualizada e pendente de conferência.')
+      );
       saveState();
       renderAll();
       showToast(`Ata de ${MESES[m - 1].nome}/2026 salva e cruzada com a Contadoria!`);
@@ -1115,6 +1180,17 @@
         ultimaCompetenciaCadastrada: getLatestAddedMonth(),
         totais: t,
         siopeBimestres: appState.siopeBimestres || [],
+        rreoRelatorios: appState.rreoRelatorios || [],
+        atasAnexadas: (appState.atasAnexadas || []).map(ata => ({
+          id: ata.id,
+          mesesCobertos: ata.mesesCobertos,
+          competenciaLabel: ata.competenciaLabel,
+          arquivo: ata.arquivo,
+          dataReuniao: ata.dataReuniao,
+          statusAuditoria: ata.statusAuditoria,
+          statusDocumento: ata.statusDocumento || null,
+          divergenciaDetectada: ata.divergenciaDetectada || null
+        })),
         siopeRelatoriosAnexados: (appState.siopeRelatorios || []).map(report => ({
           arquivo: report.arquivo,
           status: report.status,
@@ -1127,12 +1203,13 @@
 
     async function callAuditAI(prompt, useSearch = false) {
       const provider = localStorage.getItem(AI_PROVIDER_STORAGE) || 'gemini';
-      if (provider === 'gemini') return await callGeminiAPI(prompt, useSearch);
-      if (provider === 'copilot') return await callCopilotAPI(prompt);
+      const policyPrompt = buildDocumentQualityPrompt(prompt);
+      if (provider === 'gemini') return await callGeminiAPI(policyPrompt, useSearch);
+      if (provider === 'copilot') return await callCopilotAPI(policyPrompt);
       if (provider === 'dual') {
         const [geminiResult, copilotResult] = await Promise.all([
-          callGeminiAPI(prompt, useSearch),
-          callCopilotAPI(prompt)
+          callGeminiAPI(policyPrompt, useSearch),
+          callCopilotAPI(policyPrompt)
         ]);
         if (geminiResult && copilotResult) {
           return [
@@ -1169,6 +1246,8 @@
 
       const edAnual = document.getElementById('parecer-anual-editor');
       if (edAnual) edAnual.value = appState.parecerAnual || '';
+      const edRreo = document.getElementById('rreo-comparativo-editor');
+      if (edRreo) edRreo.value = appState.rreoComparativoIA || '';
 
       const pillCont = document.getElementById('pill-cont-count');
       const pillAtas = document.getElementById('pill-atas-count');
@@ -1178,6 +1257,7 @@
 
       updateSidebarApiLabel();
       renderA4Preview();
+      renderDocumentQualityControls();
     }
 
     let deferredInstallPrompt = null;

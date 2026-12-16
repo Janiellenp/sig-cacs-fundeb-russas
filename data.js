@@ -389,6 +389,39 @@
       }
     ];
 
+    const RREO_COMPARISON_VERSION = 1;
+    const OFFICIAL_RREO_REPORTS_2026 = [
+      {
+        id: 'rreo-5-bimestre-2026',
+        periodoLabel: '2026 • 5º Bimestre (Jan–Out)',
+        municipio: 'Russas - CE',
+        codigoMunicipio: '231180',
+        dataReferencia: '31/10/2026',
+        dataPublicacao: '30/11/2026',
+        dataGeracao: '30/11/2026 às 15:55',
+        dataPesquisa: '16/12/2026',
+        fonte: 'Portal da Transparência — Prefeitura Municipal de Russas',
+        url: 'https://www.russas.ce.gov.br/lrf.php?id=3010',
+        arquivoUrl: 'https://www.russas.ce.gov.br/arquivos/3010/RREO__Relatorio_Resumido_da_Execucao_Orcamentaria_5_Bimestre_2026_0000001.pdf',
+        contasDeGovernoUrl: 'https://www.russas.ce.gov.br/contasdegoverno.php',
+        receitaTransferenciasFundeb: {
+          previsaoAtualizada: 173300000.00,
+          realizadaAteOBimestre: 139113669.33,
+          paginaPdf: 29
+        },
+        indicadoresEducacao: {
+          mde: { valorApurado: 14827962.79, percentual: 10.62, minimo: 25.00 },
+          magisterio70: { valorApurado: 93736382.81, percentual: 66.64, minimo: 70.00 },
+          infantilVaat50: { valorApurado: 25209408.44, percentual: 55.54, minimo: 50.00 },
+          capitalVaat15: { valorApurado: 4775695.79, percentual: 10.52, minimo: 15.00 },
+          paginaPdf: 37
+        },
+        statusPcgAnual2026: 'Não listado na página de Contas de Governo consultada em 16/12/2026; listagem disponível até o exercício de 2025.',
+        statusApreciacaoCacs: 'Referência oficial externa; não há Ata de outubro anexada que comprove apreciação pelo Conselho.',
+        observacaoTecnica: 'Valores acumulados até 31/10/2026. Indicadores do RREO e do SIOPE devem ser reconciliados por metodologia e base de cálculo antes de classificar diferenças como erro.'
+      }
+    ];
+
     function createPendingAtaAttachment(mesNum, overrides = {}) {
       const month = MESES.find(item => item.num === Number(mesNum));
       if (!month) throw new RangeError(`Competência inválida para Ata: ${mesNum}.`);
@@ -441,7 +474,7 @@
           'Apreciação e aprovação unânime dos demonstrativos de Janeiro/2026 (Receitas R$ 23.510.406,54 | Despesas R$ 5.910.604,86 | Saldo R$ 19.934.764,68) e Fevereiro/2026 (Receitas R$ 12.377.424,76 | Despesas R$ 9.196.277,07 | Saldo R$ 23.115.912,37).',
           'Apresentação explicativa do demonstrativo do SIOPE referente ao 1º Bimestre/2026 e conferência das pastas de notas fiscais, recibos e extratos.'
         ],
-        statusAuditoria: 'CONFORME (100% Paridade com Contadoria)',
+        statusAuditoria: 'PENDENTE DE CONFERÊNCIA — paridade com a Contadoria não verificada.',
         divergenciaDetectada: null,
         transcricaoResumo: 'Aos 15 dias do mês de abril de 2026, na sede do CMER, sob presidência de Francisca Celma Rodrigues Pereira e exposição contábil de Francisco Hélio Barbosa da Silva (Mérithus), foram apreciadas e aprovadas as prestações de contas de Janeiro/2026 (Receita FUNDEB R$ 6.512.439,01; VAAT R$ 9.821.879,14; VAAF R$ 7.061.890,12; ETI R$ 78.226,88; Rendimentos R$ 35.971,39; Total Receitas R$ 23.510.406,54; Despesas R$ 5.910.604,86; Saldo Anterior R$ 2.334.963,00; Saldo em 30/01/2026 R$ 19.934.764,68) e Fevereiro/2026 (Receita FUNDEB R$ 7.051.352,01; VAAT R$ 3.026.870,83; VAAF R$ 2.135.852,70; ETI R$ 0,00; Rendimentos R$ 163.349,22; Total Receitas R$ 12.377.424,76; Despesas R$ 9.196.277,07; Saldo em 28/02/2026 R$ 23.115.912,37), além do SIOPE 1º Bimestre.'
       },
@@ -469,7 +502,7 @@
           'Leitura e aprovação da ata da reunião anterior do CACS-FUNDEB.',
           'Análise e aprovação integral do balancete e demonstrativos de Março/2026 (Receita FUNDEB R$ 5.570.564,45; VAAT R$ 3.302.040,91; VAAF R$ 2.330.021,13; VAAR R$ 0,00; Rendimentos R$ 218.201,23; Total Receitas R$ 11.420.827,72; Despesas Gerais R$ 10.637.600,47; Saldo em 31/03/2026 R$ 23.899.139,62).'
         ],
-        statusAuditoria: 'CONFORME (100% Paridade com Contadoria)',
+        statusAuditoria: 'PENDENTE DE CONFERÊNCIA — paridade com a Contadoria não verificada.',
         divergenciaDetectada: null,
         transcricaoResumo: 'Aos 20 dias do mês de maio de 2026, às 14h, na sede do CMER, a presidenta Francisca Celma Rodrigues conduziu a apreciação das contas de Março/2026 apresentadas pelo contador Francisco Hélio Barbosa da Silva, com disponibilização das pastas de notas fiscais, recibos e extratos bancários, sendo aprovadas por unanimidade.'
       },
@@ -525,7 +558,7 @@
           'Apresentação das diretrizes do PNEERQ (Política Nacional de Equidade, Educação para as Relações Étnico-Raciais e Educação Escolar Quilombola) do MEC.',
           'Análise do demonstrativo do SIOPE e aprovação unânime das contas de Maio/2026 (Receitas R$ 13.151.295,45 | Despesas R$ 12.687.564,01 | Saldo R$ 19.910.529,78) e Junho/2026 (Receitas R$ 14.312.612,72 | Despesas R$ 13.835.606,57 | Saldo R$ 20.387.535,93), bem como do relatório de visita à E.M. Ciríaco Leandro.'
         ],
-        statusAuditoria: 'CONFORME (100% Paridade com Contadoria)',
+        statusAuditoria: 'PENDENTE DE CONFERÊNCIA — paridade com a Contadoria não verificada.',
         divergenciaDetectada: null,
         transcricaoResumo: 'Aos 19 dias do mês de agosto de 2026, às 14h, na sede do CMER, lavrada pelo Secretário Antonio Janielle Nogueira Pinheiro, foram apreciados o relatório de visita à E.M. Ciríaco Leandro, o PNEERQ, o SIOPE e aprovadas integralmente as contas de Maio e Junho de 2026.'
       },
@@ -555,7 +588,7 @@
           'Apresentação de vídeo institucional sobre a nova mudança estrutural da Câmara do FUNDEB.',
           'Conferência das pastas de notas fiscais, recibos e extratos bancários e aprovação unânime das contas de Julho/2026 (Receita FUNDEB R$ 5.135.420,24; VAAT R$ 4.125.172,59; VAAF R$ 3.018.482,10; VAAR R$ 0,00; Rendimentos R$ 163.358,31; Total Receitas R$ 12.442.433,24; Despesas Gerais R$ 16.326.036,08; Saldo em 31/07/2026 R$ 17.841.083,51).'
         ],
-        statusAuditoria: 'CONFORME (100% Paridade com Contadoria)',
+        statusAuditoria: 'PENDENTE DE CONFERÊNCIA — paridade com a Contadoria não verificada.',
         divergenciaDetectada: null,
         transcricaoResumo: 'Aos 23 dias do mês de setembro de 2026, às 14h, na sede do CMER, após exibição de vídeo sobre a Câmara do FUNDEB e exame detalhado das pastas comprobatórias, os conselheiros aprovaram por unanimidade a prestação de contas de Julho de 2026.'
       },
@@ -665,11 +698,11 @@
         if (mNum === 4) {
           samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº 04/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência Analisada: Abril de 2026\nReferência Documental: Prestação de Contas FUNDEB Abril/2026 (Contadoria) e Ata da Reunião Ordinária de 16/06/2026 (ATA CACS-FUNDEB MÊS DE ABRIL.pdf).\n\n1. ANÁLISE FINANCEIRA E CONFORMIDADE LEGAL (LEI Nº 14.113/2020):\nNo mês de Abril/2026, o Município de Russas - CE auferiu Receita Total do FUNDEB de ${formatBRL(totalRec)} (sendo R$ 5.844.401,18 de transferências ordinárias, R$ 3.644.693,47 de Complemento VAAT, R$ 2.702.357,49 de Complemento VAAF, R$ 2.552,90 de Outras Restituições e R$ 185.635,12 de rendimentos bancários). As despesas com remuneração dos profissionais da educação básica (70%) somaram ${formatBRL(c.aplicacao70)} (${pct70}% da receita mensal) e as despesas de MDE (30%) totalizaram ${formatBRL(c.aplicacao30)}, encerrando o período com saldo conciliado de ${formatBRL(c.saldoAcumulado)}.\n\n2. RESSALVA DE ERRO MATERIAL NA LAVRATURA DA ATA:\nNo cruzamento automatizado entre o Demonstrativo da Contadoria e a Ata de 16/06/2026, verificou-se que a Ata consignou o montante de R$ 10.831.981,44 a título de Despesas Gerais de Abril, divergindo em exatos R$ 6.000.000,00 do total efetivamente executado no balancete contábil (R$ 16.831.981,44 = R$ 8.561.257,37 [70%] + R$ 6.607.494,11 [30%] + R$ 1.663.229,96 [Extraorçamentárias]), embora o Saldo Final em 30/04/2026 (R$ 19.446.798,34) esteja perfeitamente conciliado. Recomenda-se o registro de Errata / Apostilamento na Ata subsequente.\n\n3. CONCLUSÃO DO PARECER:\nOpina-se pela APROVAÇÃO COM RESSALVA DE APOSTILAMENTO DA ATA da prestação de contas de Abril/2026.`;
         } else if (mNum === 8) {
-          samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº 08/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência Analisada: Agosto de 2026\nReferência Documental: Prestação de Contas FUNDEB Agosto/2026 (Contadoria), DAF Banco do Brasil e Recibo SIOPE 4º Bimestre/2026 (Nº 452189-3).\n\n1. ANÁLISE FINANCEIRA E INDICADORES SIOPE (4º BIMESTRE):\nEm Agosto/2026, a Receita Total do FUNDEB alcançou ${formatBRL(totalRec)}, com aplicação de ${formatBRL(c.aplicacao70)} na remuneração dos profissionais do magistério (70%), ${formatBRL(c.aplicacao30)} nas demais ações de MDE (30%) e saldo financeiro conciliado em 31/08/2026 de ${formatBRL(c.saldoAcumulado)}. Conforme o Recibo SIOPE nº 452189-3, o Município já cumpre antecipadamente os indicadores de Educação Infantil VAAT (55,79% > 50,66%) e Fomento ETI (4,51% > 4,00%), mantendo curva ascendente no Magistério (65,33%) e MDE (19,64%).\n\n2. PENDÊNCIA FORMAL DE ANEXAÇÃO DA ATA:\nEncontra-se pendente apenas a juntada do arquivo PDF da Ata assinada referente à deliberação de Agosto/2026 para encerramento da conformidade documental do bimestre.\n\n3. CONCLUSÃO DO PARECER:\nOpina-se pela REGULARIDADE CONTÁBIL E FISCAL da execução de Agosto/2026, condicionada à juntada da Ata ordinária assinada.`;
+          samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº 08/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência analisada: Agosto de 2026.\nReferência documental: Prestação de Contas FUNDEB Agosto/2026 (Contadoria), DAF Banco do Brasil e Recibo SIOPE 4º Bimestre/2026 (nº 452189-3).\n\n1. ANÁLISE FINANCEIRA E INDICADORES SIOPE (4º BIMESTRE):\nEm Agosto/2026, a Receita Total do FUNDEB alcançou ${formatBRL(totalRec)}, com aplicação de ${formatBRL(c.aplicacao70)} na remuneração dos profissionais do magistério (70%), ${formatBRL(c.aplicacao30)} nas demais ações de MDE (30%) e saldo financeiro informado em 31/08/2026 de ${formatBRL(c.saldoAcumulado)}. Conforme o recibo SIOPE nº 452189-3, os indicadores informados são: Educação Infantil VAAT 55,79%, Fomento ETI 4,51%, Magistério 65,33% e MDE 19,64%. A conferência de metodologia, base de cálculo e documento de origem continua necessária.\n\n2. PENDÊNCIA DOCUMENTAL:\nA Ata assinada referente à apreciação de Agosto/2026 não está anexada. Não há, portanto, evidência cadastrada da deliberação do Conselho para esta competência.\n\n3. CONCLUSÃO PRELIMINAR:\nPENDENTE DE CONFERÊNCIA. Este texto resume os dados cadastrados e não declara regularidade nem aprovação pelo Conselho.`;
         } else if (mNum === 10) {
           samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº 10/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência analisada: Outubro de 2026.\nReferência documental: Prestação de Contas FUNDEB Outubro/2026, resumo financeiro (página 2), demonstrativo DAF Banco do Brasil e recibo SIOPE do 5º bimestre (página 7).\n\n1. ANÁLISE FINANCEIRA:\nA receita total do FUNDEB foi de ${formatBRL(totalRec)}, com despesas de 70% de ${formatBRL(c.aplicacao70)}, despesas de 30% de ${formatBRL(c.aplicacao30)} e saldo final em 31/10/2026 de ${formatBRL(c.saldoAcumulado)}. O saldo final confere com o saldo anterior acrescido das receitas e deduzido das despesas.\n\n2. PENDÊNCIA DOCUMENTAL:\nA Ata assinada da reunião de apreciação de Outubro/2026 ainda não foi anexada; portanto, não há cruzamento Contadoria × Ata nem deliberação do Conselho registrada para esta competência.\n\n3. CONCLUSÃO:\nEste texto é uma síntese técnica dos dados contábeis cadastrados e não declara aprovação pelo Conselho.`;
         } else {
-          samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº ${String(mNum).padStart(2, '0')}/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência Analisada: ${nomeMes} de 2026\nReferência Documental: Demonstrativo Oficial da Contadoria e ${ataMeta ? ataMeta.arquivo : 'Ata Ordinária do CACS-FUNDEB'} (Reunião de ${ataMeta ? ataMeta.dataReuniao : ''}).\n\n1. ANÁLISE FINANCEIRA E PARIDADE CONTÁBIL:\nO Conselho de Acompanhamento e Controle Social do FUNDEB (CACS-FUNDEB) de Russas - CE examinou os demonstrativos de receitas, despesas e extratos bancários (DAF Banco do Brasil) referentes a ${nomeMes}/2026. Apurou-se Receita Total de ${formatBRL(totalRec)}, despesas com profissionais da educação (70%) de ${formatBRL(c.aplicacao70)} (${pct70}% no mês), demais ações de MDE (30%) de ${formatBRL(c.aplicacao30)} e Saldo Final conciliado de ${formatBRL(c.saldoAcumulado)}, havendo 100% de paridade numérica entre os valores apresentados pelo contador Sr. Francisco Hélio Barbosa da Silva e os registrados em Ata.\n\n2. CONCLUSÃO DO PARECER:\nOpina-se pela APROVAÇÃO REGULAR das contas do FUNDEB referentes ao mês de ${nomeMes} de 2026, nos termos da Lei Federal nº 14.113/2020.`;
+          samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº ${String(mNum).padStart(2, '0')}/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência analisada: ${nomeMes} de 2026.\n\n1. DADOS CADASTRADOS:\nA base do aplicativo registra Receita Total de ${formatBRL(totalRec)}, despesas com profissionais da educação (70%) de ${formatBRL(c.aplicacao70)} (${pct70}% da receita usada neste cálculo), demais despesas de MDE (30%) de ${formatBRL(c.aplicacao30)} e saldo informado de ${formatBRL(c.saldoAcumulado)}. Os valores são transcritos dos registros cadastrados e precisam ser conferidos com os documentos oficiais de origem; esta síntese não representa validação independente nem demonstra, por si só, a paridade com a Ata ou com extratos bancários.\n\n2. REFERÊNCIA E DELIBERAÇÃO:\n${ataMeta ? `O cadastro indica como referência a Ata “${ataMeta.arquivo}”, reunião de ${ataMeta.dataReuniao}. A existência dessa referência não comprova, por si só, o conteúdo integral da deliberação nem a aprovação das contas.` : 'Não há Ata de reunião cadastrada para esta competência; a deliberação do Conselho não está confirmada.'}\n\n3. CONCLUSÃO PRELIMINAR:\nPENDENTE DE CONFERÊNCIA. Este texto resume registros do aplicativo, não declara paridade contábil, regularidade legal nem aprovação pelo Conselho. A confirmação depende da conferência dos documentos oficiais, cálculos, fontes e deliberações aplicáveis.`;
         }
       });
 
@@ -695,6 +728,12 @@
         anexosOficiais: JSON.parse(JSON.stringify(OFFICIAL_PDF_ATTACHMENTS_2026)),
         siopeBimestres: JSON.parse(JSON.stringify(OFFICIAL_SIOPE_BIMESTRES_2026)),
         siopeRelatorios: [],
+        rreoRelatorios: JSON.parse(JSON.stringify(OFFICIAL_RREO_REPORTS_2026)),
+        rreoComparativoIA: '',
+        rreoComparativoVersion: 0,
+        rreoComparativoManual: false,
+        documentQuality: {},
+        documentHistory: [],
         atasAnexadas: JSON.parse(JSON.stringify(OFFICIAL_ATAS_ATTACHMENTS_2026)),
         contadoria: sampleContadoria,
         atas: sampleAtas,
