@@ -204,7 +204,7 @@
             <strong id="base-official-summary" style="font-size:13.5px; color:var(--russas-blue-dark);">
               Base Oficial Consolidada: dados cadastrados até a última competência
             </strong>
-            <span class="badge badge-info">SIOPE 4º Bimestre: Nº 452189-3</span>
+            <span class="badge badge-info">SIOPE 5º Bimestre: Nº 459024-1</span>
             <span class="badge badge-warn">1 Ressalva de Ata (Abril/2026)</span>
           </div>
           <p style="margin:3px 0 0; font-size:12px; color:var(--text-muted);">
@@ -248,7 +248,7 @@
               <i class="fa-solid fa-chalkboard-user" style="color:var(--semed-orange); font-size:15px;"></i>
             </div>
             <div id="kpi-70-total" class="kpi-value">R$ 0,00</div>
-            <div id="kpi-70-sub" class="kpi-sub">SIOPE 4º Bimestre: 65,33% (Meta anual ≥ 70%)</div>
+            <div id="kpi-70-sub" class="kpi-sub">SIOPE 5º Bimestre: 66,79% (Meta anual ≥ 70%)</div>
           </div>
 
           <div class="kpi-card kpi-yellow">
@@ -296,9 +296,9 @@
               <div>
                 <h2 class="section-title">
                   <i class="fa-solid fa-chart-pie" style="color:var(--semed-orange);"></i>
-                  Indicadores Constitucionais SIOPE (4º Bimestre / Ago 2026)
+                  <span id="siope-chart-title">Indicadores Constitucionais SIOPE (5º Bimestre / Out 2026)</span>
                 </h2>
-                <p class="section-subtitle">Percentual Apurado vs. Mínimo Constitucional Exigido (Recibo Nº 452189-3)</p>
+                <p id="siope-chart-subtitle" class="section-subtitle">Percentual Apurado vs. Mínimo Constitucional Exigido (Recibo Nº 459024-1)</p>
               </div>
               <span class="badge badge-orange">FNDE / SIOPE</span>
             </div>
@@ -320,7 +320,7 @@
                   <i class="fa-solid fa-scale-balanced" style="color:var(--russas-blue);"></i>
                   Monitoramento das Subvinculações (Lei nº 14.113/2020)
                 </h2>
-                <p class="section-subtitle">Acompanhamento acumulado até Agosto/2026 (4º Bimestre SIOPE)</p>
+                <p class="section-subtitle">Acompanhamento acumulado até Outubro/2026 (5º Bimestre SIOPE)</p>
               </div>
             </div>
             <div id="legal-bars-container" style="display:flex; flex-direction:column; gap:14px;"></div>
@@ -355,7 +355,7 @@
             <div class="form-group" style="margin-bottom:10px;">
               <label class="form-label" for="ai-radar-query">Consulta ao Auditor IA do CACS-FUNDEB:</label>
               <div style="display:flex; gap:8px;">
-                <input type="text" id="ai-radar-query" class="form-control" placeholder="Ex.: Analise o saldo acumulado e o percentual de 70% até Agosto/2026..." value="Analise o cumprimento dos 70%, VAAT Educação Infantil, VAAT Capital e o saldo acumulado de Russas até Agosto/2026." />
+                <input type="text" id="ai-radar-query" class="form-control" placeholder="Ex.: Analise o saldo acumulado e os indicadores do SIOPE até Outubro/2026..." value="Analise os indicadores do 5º bimestre do SIOPE e o saldo da Contadoria até o último mês cadastrado." />
                 <button class="orange-button" onclick="runLegalRadarAI()">
                   <i class="fa-solid fa-paper-plane"></i>
                   <span>Consultar IA</span>
@@ -364,9 +364,9 @@
             </div>
 
             <div id="ai-radar-output" style="background:#F8FAFC; border:1px solid var(--border-light); border-radius:10px; padding:12px; font-size:12px; line-height:1.55; max-height:220px; overflow-y:auto;">
-              <strong>Diagnóstico Automático Inicial (Jan–Ago/2026):</strong><br/>
-              1. <strong>Receita Total Acumulada:</strong> R$ 113.526.540,62 (sendo R$ 49.581.043,96 de transferências FUNDEB, R$ 36.302.404,51 de Complemento VAAT, R$ 26.132.781,68 de Complemento VAAF, R$ 80.779,78 de Outras Receitas/ETI e R$ 1.229.525,76 de rendimentos bancários).<br/>
-              2. <strong>SIOPE 4º Bimestre (Recibo Nº 452189-3):</strong> Educação Infantil VAAT já atinge <strong>55,79%</strong> (cumprindo o mínimo de 50,66%) e Fomento ETI atinge <strong>4,51%</strong> (cumprindo o mínimo de 4,00%). Magistério 70% está em <strong>65,33%</strong> em trajetória regular para fechamento ≥ 70% no 6º bimestre.<br/>
+              <strong>Diagnóstico Automático Inicial (Jan–Out/2026):</strong><br/>
+              1. <strong>Receita Total Acumulada:</strong> R$ 140.656.493,31 (sendo R$ 60.774.280,31 de transferências FUNDEB, R$ 45.389.787,75 de Complemento VAAT, R$ 32.871.374,39 de Complemento VAAF, R$ 80.779,78 de Outras Receitas/ETI e R$ 1.540.271,08 de rendimentos bancários).<br/>
+              2. <strong>SIOPE 5º Bimestre (Recibo Nº 459024-1):</strong> Educação Infantil VAAT atingiu <strong>55,54%</strong> (mínimo 50,65%) e Fomento ETI <strong>5,68%</strong> (mínimo 4,00%). MDE está em <strong>20,52%</strong>, Magistério em <strong>66,79%</strong> e Capital VAAT em <strong>10,52%</strong>, abaixo dos respectivos mínimos neste bimestre.<br/>
               3. <strong>Inconsistência Documental Detectada:</strong> A Ata de Abril/2026 registrou despesas de R$ 10.831.981,44 em vez de R$ 16.831.981,44 (diferença de R$ 6.000.000,00 — erro de transcrição, pois o saldo final de R$ 19.446.798,34 confere).
             </div>
           </div>
@@ -401,13 +401,13 @@
           <div id="anexos-oficiais-grid" class="grid-3"></div>
         </div>
 
-        <!-- PAINEL DOS 4 RECIBOS SIOPE / FNDE (1º AO 4º BIMESTRE) -->
+        <!-- PAINEL DE RECIBOS E RELATÓRIOS SIOPE / FNDE -->
         <div id="siope-anexos-panel" class="dashboard-card" style="border-top:4px solid var(--semed-yellow);">
           <div class="section-header">
             <div>
               <h2 class="section-title">
                 <i class="fa-solid fa-landmark" style="color:var(--russas-blue-dark);"></i>
-                Recibos de Transmissão SIOPE / FNDE Anexados (1º ao 4º Bimestre / Até Agosto 2026)
+                Recibos de Transmissão SIOPE / FNDE (1º ao 5º Bimestre / Até Outubro 2026)
               </h2>
               <p class="section-subtitle">Município 231180 Russas - CE • CNPJ 29.935.620/0001-02</p>
             </div>
@@ -417,6 +417,22 @@
             </button>
           </div>
           <div id="siope-anexos-grid" class="grid-2"></div>
+          <div style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border-light);">
+            <h3 class="section-title" style="font-size:15px;">Anexar e pesquisar relatórios SIOPE</h3>
+            <p class="section-subtitle">Anexe recibos ou relatórios em PDF/imagem. A IA lê o documento, inclusive digitalizações, e deixa os dados para conferência antes de integrar aos relatórios.</p>
+            <div class="grid-2" style="align-items:end; margin-top:12px;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" for="siope-report-file">Selecionar relatório SIOPE</label>
+                <input id="siope-report-file" class="form-control" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" onchange="handleFileUploadExtract(event, 'siope')" />
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" for="siope-report-search">Buscar por arquivo, bimestre, recibo ou código</label>
+                <input id="siope-report-search" class="form-control" type="search" placeholder="Ex.: Outubro, 459024-1 ou código de validação" oninput="renderSiopeAttachments()" />
+              </div>
+            </div>
+            <p id="siope-extract-status" role="status" aria-live="polite" style="margin:10px 0; font-size:12px;"></p>
+            <div id="siope-report-search-results" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:10px;" aria-live="polite"></div>
+          </div>
         </div>
 
         <!-- EXTRATOR IA + FORMULÁRIO DOS 11 INDICADORES DA CONTADORIA -->
@@ -1037,7 +1053,7 @@
               <label class="form-label" for="report-doc-selector" style="margin:0;">Documento:</label>
               <select id="report-doc-selector" class="form-control" style="width:auto; font-weight:700;" onchange="renderA4Preview()">
                 <option value="dossie_anexos">0A. Dossiê das Prestações de Contas + SIOPE (dados cadastrados)</option>
-                <option value="siope_evolucao">0B. Relatório Evolutivo SIOPE / FNDE (1º ao 4º Bimestre)</option>
+                <option value="siope_evolucao">0B. Relatório Evolutivo SIOPE / FNDE (1º ao 5º Bimestre)</option>
                 <option value="balancete">0C. Balancete Consolidado da Contadoria (IA — mês mais recente)</option>
                 <option value="dossie_atas">0D. Dossiê das Atas Lavradas (Jan–Dez/2026) + Paridade</option>
                 <option value="contadoria">1. Relatório Individual dos Demonstrativos da Contadoria</option>
@@ -1245,7 +1261,7 @@
             <i class="fa-solid fa-1"></i> Instalação Direta Offline (Recomendado para Windows / Mac / Linux)
           </strong>
           <p style="margin:5px 0 10px; font-size:12px;">
-            Baixe o aplicativo completo em arquivo único com todos os dados oficiais de Russas - CE (Jan–Ago/2026 + Recibos SIOPE + Atas + Assinatura CMER) já embutidos. Basta salvar na <strong>Área de Trabalho</strong> e clicar duas vezes para abrir mesmo sem internet.
+            Baixe o aplicativo completo em arquivo único com os dados financeiros de Russas - CE (Jan–Ago/2026), recibos SIOPE até o 5º bimestre, Atas, papel timbrado e o PDF original do 5º bimestre já embutidos. Basta salvar na <strong>Área de Trabalho</strong> e clicar duas vezes para abrir mesmo sem internet.
           </p>
           <div style="display:flex; flex-wrap:wrap; gap:8px;">
             <button class="orange-button" onclick="downloadStandaloneDesktopApp()">

@@ -11,12 +11,28 @@
           const a = appState.atas[m.num];
           if (!c && !a) return;
           mesesCruzados++;
+          if (!c || !a) {
+            pendencias++;
+            const pendingStatus = `<span class="badge badge-warn"><i class="fa-solid fa-clock"></i> Pendente de documento</span>`;
+            html += `
+              <tr>
+                <td><strong>${m.nome}/2026</strong></td>
+                <td class="text-right">${c ? formatBRL(c.despesasMes) : '—'}</td>
+                <td class="text-right">${a ? formatBRL(a.despesasMes) : '—'}</td>
+                <td class="text-right">—</td>
+                <td class="text-right">${c ? formatBRL(c.saldoAcumulado) : '—'}</td>
+                <td class="text-right">${a ? formatBRL(a.saldoAcumulado) : '—'}</td>
+                <td class="text-center">${pendingStatus}</td>
+              </tr>
+            `;
+            return;
+          }
           const despC = c ? Number(c.despesasMes || 0) : 0;
           const despA = a ? Number(a.despesasMes || 0) : 0;
           const diff = despC - despA;
           const saldoC = c ? Number(c.saldoAcumulado || 0) : 0;
           const saldoA = a ? Number(a.saldoAcumulado || 0) : 0;
-          const isPendingAta = m.num === 8 && (!a || (a.deliberacao || '').toLowerCase().includes('aguardando'));
+          const isPendingAta = (a.deliberacao || '').toLowerCase().includes('aguardando');
 
           if (Math.abs(diff) > 0.05) totalDiv++;
           if (isPendingAta) pendencias++;
@@ -78,16 +94,19 @@
       ];
 
       tbody.innerHTML = fields.map(f => {
-        const vC = Number(c[f.key] || 0);
-        const vA = Number(a[f.key] || 0);
-        const diff = vC - vA;
-        const hasDiff = Math.abs(diff) > 0.05;
+        const hasCValue = c[f.key] !== null && c[f.key] !== undefined && c[f.key] !== '';
+        const hasAValue = a[f.key] !== null && a[f.key] !== undefined && a[f.key] !== '';
+        const vC = hasCValue ? Number(c[f.key]) : null;
+        const vA = hasAValue ? Number(a[f.key]) : null;
+        const hasValues = Number.isFinite(vC) && Number.isFinite(vA);
+        const diff = hasValues ? vC - vA : null;
+        const hasDiff = diff !== null && Math.abs(diff) > 0.05;
         return `
           <tr style="${hasDiff ? 'background:#FEF2F2;' : ''}">
             <td><strong>${f.label}</strong></td>
-            <td class="text-right">${formatBRL(vC)}</td>
-            <td class="text-right">${formatBRL(vA)}</td>
-            <td class="text-right" style="font-weight:800; color:${hasDiff ? 'var(--danger)' : 'var(--success)'};">${formatBRL(diff)}</td>
+            <td class="text-right">${vC === null || !Number.isFinite(vC) ? '—' : formatBRL(vC)}</td>
+            <td class="text-right">${vA === null || !Number.isFinite(vA) ? '—' : formatBRL(vA)}</td>
+            <td class="text-right" style="font-weight:800; color:${hasDiff ? 'var(--danger)' : 'var(--success)'};">${diff === null ? '—' : formatBRL(diff)}</td>
           </tr>
         `;
       }).join('');
@@ -550,9 +569,9 @@
         const sRows = appState.siopeBimestres.map(s => `
           <tr>
             <td><strong>${s.periodoLabel}</strong><br/><span style="font-size:8pt;">Recibo: ${s.recibo}</span></td>
-            <td style="text-align:center;">${s.indicadores.mde.apurado.toFixed(2)}% (Mín 25%)</td>
-            <td style="text-align:center;">${s.indicadores.magisterio70.apurado.toFixed(2)}% (Mín 70%)</td>
-            <td style="text-align:center;">${s.indicadores.capitalVaat15.apurado.toFixed(2)}% (Mín 15%)</td>
+            <td style="text-align:center;">${s.indicadores.mde.apurado.toFixed(2)}% (Mín ${s.indicadores.mde.exigido.toFixed(2)}%)</td>
+            <td style="text-align:center;">${s.indicadores.magisterio70.apurado.toFixed(2)}% (Mín ${s.indicadores.magisterio70.exigido.toFixed(2)}%)</td>
+            <td style="text-align:center;">${s.indicadores.capitalVaat15.apurado.toFixed(2)}% (Mín ${s.indicadores.capitalVaat15.exigido.toFixed(2)}%)</td>
             <td style="text-align:center;">${s.indicadores.infantilVaat50.apurado.toFixed(2)}% (${s.indicadores.infantilVaat50.cumpriu ? 'SIM' : 'NÃO'})</td>
             <td style="text-align:center;">${s.indicadores.fomentoEti4.apurado.toFixed(2)}% (${s.indicadores.fomentoEti4.cumpriu ? 'SIM' : 'NÃO'})</td>
           </tr>
@@ -568,7 +587,7 @@
                 <th>MDE (25%)</th>
                 <th>Magistério (70%)</th>
                 <th>Capital VAAT (15%)</th>
-                <th>Ed. Inf. VAAT (50,66%)</th>
+                <th>Ed. Inf. VAAT (mínimo SIOPE)</th>
                 <th>Fomento ETI (4%)</th>
               </tr>
             </thead>

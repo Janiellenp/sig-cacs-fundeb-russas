@@ -138,6 +138,146 @@
           topbarActionsFitViewport(app, doc) &&
           Array.from(doc.querySelectorAll('.topbar-actions button')).every(button => button.getAttribute('aria-label') || button.textContent.trim()));
 
+        const fifthSiope = app.getDefaultState().siopeBimestres.find(item => item.bimestre === 5);
+        record('Base oficial contém o recibo SIOPE do 5º bimestre',
+          fifthSiope?.recibo === '459024-1' &&
+          fifthSiope.indicadores.magisterio70.apurado === 66.79 &&
+          fifthSiope.indicadores.infantilVaat50.apurado === 55.54 &&
+          fifthSiope.arquivoUrl === 'assets/SIOPE-5-BIMESTRE-2026.pdf');
+        record('Painel SIOPE permite anexar e pesquisar relatórios',
+          Boolean(doc.getElementById('siope-report-file')) &&
+          Boolean(doc.getElementById('siope-report-search')) &&
+          Boolean(doc.getElementById('siope-report-search-results')));
+
+        const officialDataset = app.getDefaultState();
+        const initialDiagnosis = doc.getElementById('ai-radar-output')?.textContent || '';
+        const octoberReport = officialDataset.anexosOficiais.find(item => item.mes === 10);
+        const septemberAta = officialDataset.atas[9];
+        const septemberAtaCard = officialDataset.atasAnexadas.find(card =>
+          card.mesesCobertos.includes(9));
+        record('Diagnóstico inicial usa os totais consolidados até outubro',
+          initialDiagnosis.includes('140.656.493,31') &&
+          initialDiagnosis.includes('60.774.280,31') &&
+          initialDiagnosis.includes('45.389.787,75') &&
+          initialDiagnosis.includes('32.871.374,39') &&
+          initialDiagnosis.includes('1.540.271,08'));
+        record('Prestação de contas de outubro foi extraída e fecha o saldo',
+          octoberReport?.totalReceitas === 13372783.94 &&
+          octoberReport.totalDespesas === 10057287.65 &&
+          Math.abs(octoberReport.saldoAnterior + octoberReport.totalReceitas - octoberReport.totalDespesas - octoberReport.saldoFinal) < 0.005 &&
+          officialDataset.contadoria[10]?.saldoAcumulado === 23635612.59);
+        record('Ata de setembro cria card rastreável sem inventar rateio 70%/30%',
+          septemberAtaCard?.arquivo === 'ATA CACS-FUNDEB SETEMBRO 2026.docx' &&
+          septemberAtaCard.statusDocumento === 'attached' &&
+          septemberAtaCard.dataReuniao.includes('18 de novembro de 2026') &&
+          septemberAta?.dadosParciais === true &&
+          septemberAta.aplicacao30 === null && septemberAta.aplicacao70 === null);
+
+        const legacyFinanceState = app.getDefaultState();
+        legacyFinanceState.balanceteIA = app.buildLocalBalanceteText()
+          .replace('(JANEIRO A OUTUBRO)', '(JANEIRO A AGOSTO)');
+        delete legacyFinanceState.contadoria[10];
+        delete legacyFinanceState.atas[9];
+        legacyFinanceState.anexosOficiais = legacyFinanceState.anexosOficiais.filter(item => item.mes < 10);
+        legacyFinanceState.atasAnexadas = legacyFinanceState.atasAnexadas.filter(card =>
+          !(card.mesesCobertos || []).some(month => [9, 10].includes(month)));
+        app.localStorage.setItem(storageKey, JSON.stringify(legacyFinanceState));
+        app.loadState();
+        app.renderAll();
+        const migratedFinanceState = JSON.parse(app.localStorage.getItem(storageKey));
+        const migratedTotals = app.getTotals();
+        const migratedBalancete = migratedFinanceState.balanceteIA || '';
+        const migratedBalancetePeriod = migratedBalancete.match(/\(JANEIRO A ([^)]+)\)/)?.[1];
+        record('Migração acrescenta dados de setembro/outubro sem apagar registros anteriores',
+          migratedFinanceState.contadoria[10]?.saldoAcumulado === 23635612.59 &&
+          migratedFinanceState.atas[9]?.saldoAcumulado === 20320116.30 &&
+          migratedFinanceState.anexosOficiais.find(item => item.mes === 10)?.status === 'processed' &&
+          migratedTotals.saldoFinal === 23635612.59 &&
+          migratedTotals.incompleteBreakdownMonths.includes(9) &&
+          migratedBalancetePeriod === 'OUTUBRO' &&
+          migratedBalancete.includes('23.635.612,59'));
+
+        const stateBeforeSiope = app.localStorage.getItem(storageKey);
+        const providerBeforeSiope = app.localStorage.getItem(aiProviderKey);
+        const geminiKeyBeforeSiope = app.localStorage.getItem(geminiKey);
+        const copilotKeyBeforeSiope = app.localStorage.getItem('sig_cacs_copilot_token');
+        const originalSiopeExtraction = app.callStructuredExtraction;
+        try {
+          const legacySiopeState = app.getDefaultState();
+          legacySiopeState.siopeBimestres = legacySiopeState.siopeBimestres.filter(item => item.bimestre < 5);
+          delete legacySiopeState.siopeRelatorios;
+          app.localStorage.setItem(storageKey, JSON.stringify(legacySiopeState));
+          app.loadState();
+          app.renderAll();
+          record('Migração acrescenta 5º bimestre sem remover os recibos anteriores',
+            JSON.parse(app.localStorage.getItem(storageKey)).siopeBimestres.length === 5 &&
+            doc.getElementById('siope-anexos-grid').textContent.includes('459024-1'));
+
+          app.localStorage.setItem(aiProviderKey, 'gemini');
+          app.localStorage.setItem(geminiKey, 'regression-test-key');
+          app.callStructuredExtraction = async () => ({
+            data: {
+              bimestre: 5,
+              periodoLabel: '2026 • 5º Bimestre (Jan–Out)',
+              municipio: 'Russas',
+              cnpj: '29.935.620/0001-02',
+              recibo: '459024-1',
+              dataTransmissao: '08/12/2026 às 08:30:04',
+              versaoSiope: 'SIOPE 26.0.4.9',
+              codigoValidacao: 'DBC0F0.71CF10.90C674.F240D8.',
+              indicadores: {
+                mde: { exigido: 25, apurado: 21.1 },
+                magisterio70: { exigido: 70, apurado: 69.25 },
+                capitalVaat15: { exigido: 15, apurado: 11 },
+                infantilVaat50: { exigido: 50.65, apurado: 56 },
+                fomentoEti4: { exigido: 4, apurado: 5.7 }
+              }
+            },
+            engine: 'Teste IA'
+          });
+          const siopeFile = new app.File(
+            ['Recibo SIOPE 5º bimestre 2026.'],
+            'SIOPE MÊS DE OUTUBRO.txt',
+            { type: 'text/plain' }
+          );
+          await app.handleFileUploadExtract({ target: { files: [siopeFile], value: 'selected' } }, 'siope');
+          let siopeState = JSON.parse(app.localStorage.getItem(storageKey));
+          const pendingReview = siopeState.siopeRelatorios.find(report => report.arquivo === siopeFile.name);
+          record('Anexo SIOPE gera registro pesquisável e revisão sem alterar dados oficiais',
+            pendingReview?.status === 'review' &&
+            siopeState.siopeBimestres.find(item => item.bimestre === 5).indicadores.magisterio70.apurado === 66.79 &&
+            doc.getElementById('siope-report-search-results').textContent.includes('Aguardando conferência'));
+
+          doc.getElementById('siope-report-search').value = '459024-1';
+          app.renderSiopeAttachments();
+          record('Busca SIOPE filtra recibos e relatórios anexados',
+            doc.getElementById('siope-anexos-grid').querySelectorAll('button').length === 1 &&
+            doc.getElementById('siope-report-search-results').textContent.includes('459024-1'));
+
+          record('Conferência integra indicadores ao SIOPE e aos relatórios A4',
+            app.integrateSiopeReport(pendingReview.id) &&
+            app.buildLocalBalanceteText().includes('69.25%') &&
+            app.buildAIAuditDataset().siopeBimestres.find(item => item.bimestre === 5)
+              .indicadores.magisterio70.apurado === 69.25);
+          doc.getElementById('report-doc-selector').value = 'siope_evolucao';
+          app.renderA4Preview();
+          record('Relatório evolutivo SIOPE usa os dados conferidos',
+            doc.querySelector('.a4-report-body').textContent.includes('69.25%'));
+        } finally {
+          app.callStructuredExtraction = originalSiopeExtraction;
+          app.eval('uploadedFileContext.siope = null');
+          if (stateBeforeSiope === null) app.localStorage.removeItem(storageKey);
+          else app.localStorage.setItem(storageKey, stateBeforeSiope);
+          if (providerBeforeSiope === null) app.localStorage.removeItem(aiProviderKey);
+          else app.localStorage.setItem(aiProviderKey, providerBeforeSiope);
+          if (geminiKeyBeforeSiope === null) app.localStorage.removeItem(geminiKey);
+          else app.localStorage.setItem(geminiKey, geminiKeyBeforeSiope);
+          if (copilotKeyBeforeSiope === null) app.localStorage.removeItem('sig_cacs_copilot_token');
+          else app.localStorage.setItem('sig_cacs_copilot_token', copilotKeyBeforeSiope);
+          app.loadState();
+          app.renderAll();
+        }
+
         const stateBeforeContadoriaCards = app.localStorage.getItem(storageKey);
         const originalStructuredExtractionForCards = app.callStructuredExtraction;
         try {
@@ -150,12 +290,16 @@
           app.renderAll();
 
           const cardGrid = doc.getElementById('anexos-oficiais-grid');
-          const pendingMonthLabels = ['Setembro/2026', 'Outubro/2026', 'Novembro/2026', 'Dezembro/2026'];
-          const pendingCards = [9, 10, 11, 12].map(month => cardGrid.querySelector(`[data-month="${month}"]`));
-          record('Contadoria migra cards pendentes de setembro a dezembro sem inventar valores',
+          const pendingMonthLabels = ['Setembro/2026', 'Novembro/2026', 'Dezembro/2026'];
+          const pendingCards = [9, 11, 12].map(month => cardGrid.querySelector(`[data-month="${month}"]`));
+          const octoberCard = cardGrid.querySelector('[data-month="10"]');
+          record('Contadoria mantém os meses pendentes e os dados oficiais de outubro',
             cardGrid.querySelectorAll('[data-month]').length === 12 &&
             pendingCards.every((card, index) => card?.textContent.includes(pendingMonthLabels[index]) &&
-              card.textContent.includes('Aguardando PDF') && card.textContent.includes('—')));
+              card.textContent.includes('Aguardando PDF') && card.textContent.includes('—')) &&
+            octoberCard?.textContent.includes('Outubro/2026') &&
+            octoberCard.textContent.includes('PRESTAÇÃO DE CONTAS MÊS DE OUTUBRO .pdf') &&
+            octoberCard.textContent.includes('13.372.783,94'));
 
           app.loadContadoriaIntoForm(9, true);
           record('Card de setembro abre o formulário para novo lançamento',
@@ -216,18 +360,18 @@
         const originalAtaExtraction = app.callStructuredExtraction;
         try {
           const ataState = app.getDefaultState();
-          [9, 10, 11, 12].forEach(month => { delete ataState.atas[month]; });
-          ataState.atas[9] = { ...ataState.atas[8], dataReuniao: '15/10/2026 às 14h' };
+          [11, 12].forEach(month => { delete ataState.atas[month]; });
+          ataState.atas[12] = { ...ataState.atas[8], dataReuniao: '16/12/2026 às 14h' };
           ataState.atasAnexadas = ataState.atasAnexadas.filter(ata =>
-            !(ata.mesesCobertos || []).some(month => [9, 10, 11, 12].includes(Number(month))));
+            !(ata.mesesCobertos || []).some(month => [11, 12].includes(Number(month))));
           app.localStorage.setItem(storageKey, JSON.stringify(ataState));
           app.loadState();
           app.renderAll();
           record('Migração cria card para mês já salvo sem card',
-            doc.querySelector('.ata-attachment-card[data-months="9"]')?.textContent.includes('Pendente PDF'));
-          app.loadAtaIntoForm(12, true);
+            doc.querySelector('.ata-attachment-card[data-months="12"]')?.textContent.includes('Pendente PDF'));
+          app.loadAtaIntoForm(11, true);
           record('Formulário permite editar mês novo sem dados anteriores',
-            doc.getElementById('ata-mes').value === '12' &&
+            doc.getElementById('ata-mes').value === '11' &&
             doc.getElementById('ata-receita-fundeb').value === '');
 
           const ataValues = {
@@ -252,15 +396,15 @@
             app.saveAtaEntry({ preventDefault() {} });
           });
           const ataGrid = doc.getElementById('atas-anexos-grid');
-          const pendingAtaCards = [9, 10, 11, 12].map(month =>
+          const pendingAtaCards = [10, 11, 12].map(month =>
             ataGrid.querySelector(`.ata-attachment-card[data-months="${month}"]`));
-          const septemberText = pendingAtaCards[0]?.textContent || '';
-          record('Salvar cada mês cria um card de Ata pendente até dezembro',
+          const septemberText = ataGrid.querySelector('.ata-attachment-card[data-months="9"]')?.textContent || '';
+          record('Salvar cada mês mantém os cards pendentes e preserva a Ata anexada de setembro',
             pendingAtaCards.every((card, index) =>
-              card?.textContent.includes(['Setembro', 'Outubro', 'Novembro', 'Dezembro'][index]) &&
+              card?.textContent.includes(['Outubro', 'Novembro', 'Dezembro'][index]) &&
               card.textContent.includes('Pendente PDF') &&
-              card.textContent.includes(`AGUARDANDO ANEXAÇÃO DA ATA DE ${['SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'][index]}/2026 (PDF)`)) &&
-            septemberText.includes('Aguardando lavratura / envio da Ata da reunião ordinária') &&
+              card.textContent.includes(`AGUARDANDO ANEXAÇÃO DA ATA DE ${['OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'][index]}/2026 (PDF)`)) &&
+            septemberText.includes('ATA CACS-FUNDEB SETEMBRO 2026.docx') &&
             septemberText.includes('Presidenta: Francisca Celma Rodrigues'));
 
           app.localStorage.setItem(aiProviderKey, 'gemini');
@@ -269,7 +413,7 @@
           app.callStructuredExtraction = async () => {
             const card = JSON.parse(app.localStorage.getItem(storageKey)).atasAnexadas
               .find(ata => ata.mesesCobertos.includes(9));
-            uploadCardVisibleBeforeAI = card?.statusDocumento === 'attached' &&
+            uploadCardVisibleBeforeAI = ['attached', 'processed'].includes(card?.statusDocumento) &&
               card.arquivo === 'ATA CACS-FUNDEB SETEMBRO.txt';
             return {
               data: {
@@ -504,11 +648,16 @@
           const standaloneDoc = new DOMParser().parseFromString(standaloneHtml, 'text/html');
           const localScriptReferences = ['data.js', 'app.js', 'ai.js', 'reports.js']
             .some(modulePath => standaloneDoc.querySelector(`script[src="${modulePath}"]`));
+          const hasInlineSiopePdf = standaloneHtml.includes('data:application/pdf;base64,');
+          const hasUnresolvedSiopeAsset = standaloneHtml.includes("arquivoUrl: 'assets/SIOPE-5-BIMESTRE-2026.pdf'");
           record('Download offline incorpora CSS e JavaScript',
             Boolean(standaloneDoc.querySelector('style')) &&
             Boolean(standaloneDoc.querySelector('script:not([src])')) &&
             !standaloneDoc.querySelector('link[rel="stylesheet"][href="styles.css"]') &&
-            !localScriptReferences);
+            !localScriptReferences &&
+            hasInlineSiopePdf &&
+            !hasUnresolvedSiopeAsset,
+            `PDF incorporado=${hasInlineSiopePdf}; referência externa pendente=${hasUnresolvedSiopeAsset}`);
         } finally {
           app.URL.createObjectURL = originalCreateObjectURL;
           app.URL.revokeObjectURL = originalRevokeObjectURL;
@@ -534,16 +683,31 @@
         let capturedPayload = null;
         let capturedUrl = '';
         let capturedOptions = null;
+        const siopeSchemaFixture = {
+          bimestre: 5, periodoLabel: '2026 • 5º Bimestre', recibo: '459024-1',
+          dataTransmissao: '08/12/2026 às 08:30:04', versaoSiope: 'SIOPE 26.0.4.9',
+          codigoValidacao: 'DBC0F0.71CF10.90C674.F240D8.',
+          indicadores: {
+            mde: { exigido: 25, apurado: 20.52 },
+            magisterio70: { exigido: 70, apurado: 66.79 },
+            capitalVaat15: { exigido: 15, apurado: 10.52 },
+            infantilVaat50: { exigido: 50.65, apurado: 55.54 },
+            fomentoEti4: { exigido: 4, apurado: 5.68 }
+          }
+        };
         try {
           app.fetch = async (url, options) => {
             capturedUrl = url;
             capturedOptions = options;
             capturedPayload = JSON.parse(options.body);
+            const output = capturedPayload.input[0].text.includes('extrator documental')
+              ? siopeSchemaFixture
+              : { registros: extractionFixture };
             return {
               ok: true,
               json: async () => ({
                 status: 'completed',
-                steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ registros: extractionFixture }) }] }]
+                steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(output) }] }]
               })
             };
           };
@@ -562,6 +726,18 @@
             capturedUrl === 'https://generativelanguage.googleapis.com/v1/interactions' &&
             capturedOptions.headers['x-goog-api-key'] === 'regression-test-key' &&
             capturedOptions.headers['Api-Revision'] === '2026-05-20');
+
+          const siopeResult = await app.callGeminiStructuredExtraction(
+            'siope',
+            '',
+            { fileName: 'SIOPE MÊS DE OUTUBRO.pdf', mimeType: 'application/pdf', base64Data: 'JVBERi0x' }
+          );
+          const siopeSchema = capturedPayload?.response_format?.schema?.properties;
+          record('Gemini recebe PDF SIOPE escaneado e extrai os cinco indicadores',
+            siopeResult?.recibo === '459024-1' &&
+            siopeSchema?.indicadores?.properties?.mde?.properties?.apurado?.type === 'number' &&
+            capturedPayload.input.some(item => item.type === 'document' && item.data === 'JVBERi0x') &&
+            capturedPayload.input[0].text.includes('inclusive texto, tabelas, imagens e páginas digitalizadas'));
         } finally {
           app.fetch = originalFetch;
         }

@@ -5,6 +5,8 @@
       out.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Processando varredura legal (Lei nº 14.113/2020) e cruzamento de dados de Russas - CE...`;
 
       const t = getTotals();
+      const latestSiope = appState.siopeBimestres[appState.siopeBimestres.length - 1];
+      const latestIndicators = latestSiope.indicadores;
       const prompt = `Você é o Auditor Especialista do CACS-FUNDEB / CMER de Russas - CE (Lei nº 14.113/2020). Dados contábeis acumulados até ${MESES[(t.ultimoMes || getLatestAddedMonth()) - 1].nome}/2026: Receita Total ${formatBRL(t.receitaTotal)}, 70% Magistério ${formatBRL(t.ap70)}, 30% MDE ${formatBRL(t.ap30)}, Saldo ${formatBRL(t.saldoFinal)}. Pergunta do conselheiro: ${q}`;
       const aiReply = await callAuditAI(`${prompt}\nBase detalhada JSON: ${JSON.stringify(buildAIAuditDataset())}`, true);
 
@@ -13,10 +15,8 @@
       } else {
         out.innerHTML = `
           <strong>Parecer Técnico do Auditor IA (Lei nº 14.113/2020 — Russas - CE):</strong><br/>
-          • <strong>Aplicação Mínima de 70% (Art. 26):</strong> Até Agosto/2026 (4º Bimestre SIOPE, Recibo Nº 452189-3), o município atingiu <strong>65,33%</strong> sobre a receita base apurada no SIOPE (acumulado contábil de ${formatBRL(t.ap70)}), mantendo trajetória regular de crescimento bimestral (35,87% → 52,72% → 60,32% → 65,33%) para superação dos 70% até o encerramento do exercício.<br/>
-          • <strong>Subvinculações VAAT (Art. 28):</strong> Educação Infantil já alcança <strong>55,79%</strong> (acima do mínimo exigido de 50,66%) e Despesas de Capital atingem <strong>11,66%</strong> (meta anual de 15%).<br/>
-          • <strong>Fomento ETI (Art. 212-A, XV CF):</strong> Alcançou <strong>4,51%</strong> no 4º Bimestre, superando o piso constitucional de 4,00%.<br/>
-          • <strong>Saldo em Conta (Art. 25, § 3º):</strong> O saldo conciliado em 31/08/2026 é de <strong>${formatBRL(t.saldoFinal)}</strong>, devendo a SEMED programar a execução orçamentária no último quadrimestre para assegurar que eventual superávit financeiro ao final de 2026 observe o limite legal de 10% para utilização no 1º quadrimestre de 2027.
+          • <strong>SIOPE ${latestSiope.bimestre}º Bimestre (${latestSiope.periodoLabel}, recibo ${latestSiope.recibo}):</strong> MDE ${latestIndicators.mde.apurado.toFixed(2)}% (mín. ${latestIndicators.mde.exigido.toFixed(2)}%), Magistério ${latestIndicators.magisterio70.apurado.toFixed(2)}% (mín. ${latestIndicators.magisterio70.exigido.toFixed(2)}%), Capital VAAT ${latestIndicators.capitalVaat15.apurado.toFixed(2)}% (mín. ${latestIndicators.capitalVaat15.exigido.toFixed(2)}%), Educação Infantil VAAT ${latestIndicators.infantilVaat50.apurado.toFixed(2)}% (mín. ${latestIndicators.infantilVaat50.exigido.toFixed(2)}%) e Fomento ETI ${latestIndicators.fomentoEti4.apurado.toFixed(2)}% (mín. ${latestIndicators.fomentoEti4.exigido.toFixed(2)}%).<br/>
+          • <strong>Saldo em Conta:</strong> O saldo financeiro da Contadoria até ${MESES[(t.ultimoMes || 1) - 1].nome}/2026 é de <strong>${formatBRL(t.saldoFinal)}</strong>. Os indicadores percentuais do SIOPE são apresentados separadamente dos valores financeiros da Contadoria.
         `;
       }
       showToast('Consulta concluída pelo Auditor IA!');
@@ -26,6 +26,10 @@
       const t = getTotals();
       const periodo = `JANEIRO A ${MESES[(t.ultimoMes || 1) - 1].nome.toUpperCase()}`;
       const ultimoDia = new Date(2026, (t.ultimoMes || 1), 0).getDate();
+      const latestSiope = appState.siopeBimestres[appState.siopeBimestres.length - 1];
+      const indicators = latestSiope.indicadores;
+      const indicatorLine = (label, indicator) =>
+        `   • ${label}: ${indicator.apurado.toFixed(2)}% (mín. ${indicator.exigido.toFixed(2)}%; ${indicator.cumpriu ? 'CUMPRIDO' : 'NÃO CUMPRIDO'})`;
       return [
         `BALANCETE CONSOLIDADO DE EXECUÇÃO FINANCEIRA DO FUNDEB — EXERCÍCIO 2026 (${periodo})`,
         `Ente: Prefeitura Municipal de Russas - CE • Órgão: SEMED / CMER / CACS-FUNDEB`,
@@ -43,13 +47,22 @@
         `   • Saldo Inicial em 31/12/2025: ${formatBRL(2334963.00)}`,
         `   • Despesas FUNDEB 70% (Remuneração Profissionais Educação Básica): ${formatBRL(t.ap70)}`,
         `   • Despesas FUNDEB 30% (Manutenção e Desenvolvimento do Ensino - MDE): ${formatBRL(t.ap30)}`,
-        `   • Despesas Extraorçamentárias, Restos a Pagar e Estornos Conciliados: ${formatBRL(t.despesas - t.ap70 - t.ap30)}`,
+        `   • Despesas Extraorçamentárias, Restos a Pagar e Estornos Conciliados: ${t.incompleteBreakdownMonths.length ? 'discriminação incompleta; não rateada' : formatBRL(t.despesas - t.ap70 - t.ap30)}`,
         `   => TOTAL DAS DESPESAS DO FUNDEB (${periodo}/2026): ${formatBRL(t.despesas)}`,
         `   => SALDO FINANCEIRO CONCILIADO EM ${String(ultimoDia).padStart(2, '0')}/${String(t.ultimoMes || 1).padStart(2, '0')}/2026: ${formatBRL(t.saldoFinal)}`,
+        ...(t.incompleteBreakdownMonths.length
+          ? [`   Observação: a Ata de Setembro/2026 informa a despesa total, mas não discrimina os percentuais 70% e 30%; esses acumulados são parciais.`
+          ]
+          : []),
         ``,
-        `3. SITUAÇÃO SIOPE / FNDE (4º BIMESTRE/2026 — RECIBO Nº 452189-3):`,
-        `   • Profissionais Educação Básica (Mín. 70%): 65,33% | Educação Infantil VAAT (Mín. 50,66%): 55,79% (CUMPRIDO)`,
-        `   • Despesas de Capital VAAT (Mín. 15%): 11,66% | Fomento ETI (Mín. 4%): 4,51% (CUMPRIDO) | MDE Geral: 19,64%`
+        `3. SITUAÇÃO SIOPE / FNDE (${latestSiope.periodoLabel.toUpperCase()} — RECIBO Nº ${latestSiope.recibo}):`,
+        `   Fonte: ${latestSiope.arquivo} • Transmitido em ${latestSiope.dataTransmissao} • Validação FNDE: ${latestSiope.codigoValidacao}`,
+        indicatorLine('MDE', indicators.mde),
+        indicatorLine('Profissionais da Educação Básica / Magistério', indicators.magisterio70),
+        indicatorLine('Despesas de Capital VAAT', indicators.capitalVaat15),
+        indicatorLine('Educação Infantil VAAT', indicators.infantilVaat50),
+        indicatorLine('Fomento ETI', indicators.fomentoEti4),
+        `   Os percentuais SIOPE são indicadores distintos e não foram somados aos valores financeiros da Contadoria.`
       ].join('\n');
     }
 
@@ -102,7 +115,7 @@
         `Município de Russas - CE • Conselho Municipal de Educação (CMER) • Câmara do FUNDEB`,
         ``,
         `1. FUNDAMENTAÇÃO LEGAL:`,
-        `Em cumprimento ao disposto no art. 33 da Lei Federal nº 14.113, de 25 de dezembro de 2020, e no art. 212-A da Constituição Federal, a Câmara de Acompanhamento e Controle Social do FUNDEB (CACS-FUNDEB) de Russas - CE procedeu à análise sistemática dos demonstrativos contábeis, extratos bancários (DAF Banco do Brasil), recibos do SIOPE/FNDE (1º ao 4º Bimestre) e atas das reuniões ordinárias.`,
+        `Em cumprimento ao disposto no art. 33 da Lei Federal nº 14.113, de 25 de dezembro de 2020, e no art. 212-A da Constituição Federal, a Câmara de Acompanhamento e Controle Social do FUNDEB (CACS-FUNDEB) de Russas - CE procedeu à análise sistemática dos demonstrativos contábeis, extratos bancários (DAF Banco do Brasil), recibos do SIOPE/FNDE (1º ao 5º Bimestre) e atas das reuniões ordinárias.`,
         ``,
         `2. SÍNTESE DA EXECUÇÃO FINANCEIRA (JAN–${MESES[ultimoMes - 1].sigla.toUpperCase()}/2026):`,
         `• Receita Total do FUNDEB: ${formatBRL(t.receitaTotal)}`,
@@ -110,6 +123,9 @@
         `• Aplicação em Demais Ações de Manutenção e Desenvolvimento do Ensino (30%): ${formatBRL(t.ap30)}`,
         `• Despesas Totais Executadas: ${formatBRL(t.despesas)}`,
         `• Saldo Financeiro da Contadoria até ${saldoDate}: ${formatBRL(t.saldoFinal)}`,
+        ...(t.incompleteBreakdownMonths.length
+          ? [`• Ressalva de completude: a Ata de Setembro/2026 não discrimina as despesas 70%/30%; os acumulados desses indicadores são parciais.`]
+          : []),
         ``,
         `3. RECOMENDAÇÕES E CONCLUSÃO:`,
         `Recomenda-se conferir as divergências apontadas no relatório cruzado, completar a documentação faltante até ${mesLabel}/2026 e acompanhar o cumprimento dos indicadores legais com base nos recibos oficiais do SIOPE/FNDE. Este parecer consolida os dados cadastrados até ${mesLabel}/2026; a deliberação final depende da conferência dos documentos originais pelo Conselho.`
@@ -176,7 +192,8 @@
 
     const uploadedFileContext = {
       contadoria: null,
-      atas: null
+      atas: null,
+      siope: null
     };
 
     const MAX_UPLOADED_TEXT_PREVIEW_CHARS = 24000;
@@ -215,8 +232,14 @@
       const token = localStorage.getItem(COPILOT_KEY_STORAGE) || '';
       if (!token) return null;
 
+      if (targetType === 'siope' &&
+        (fileCtx?.mimeType === 'application/pdf' || fileCtx?.mimeType?.startsWith('image/')) &&
+        !rawText.trim()) return null;
+
       const instruction = targetType === 'contadoria'
         ? `Extraia o demonstrativo contábil em JSON. Campos obrigatórios: mes (1 a 12), receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70. Todos os números devem ser números decimais em reais, sem texto, pontos de milhares ou símbolos. Use 0 quando o documento não informar.`
+        : targetType === 'siope'
+          ? `Extraia um recibo ou relatório oficial SIOPE/FNDE em JSON. Retorne bimestre (1 a 6), periodoLabel, municipio, cnpj, recibo, dataTransmissao, versaoSiope, codigoValidacao, observacao e indicadores com mde, magisterio70, capitalVaat15, infantilVaat50 e fomentoEti4. Cada indicador deve conter exigido e apurado como números percentuais, sem o sinal %. Leia o documento visualmente quando for digitalizado; não use os dados do aplicativo nem invente ou complete códigos, datas ou percentuais ausentes.`
         : `Extraia a Ata em JSON no formato {"registros":[...]}, com um registro por mês de competência (1 a 12) cujos dados financeiros estejam discriminados. Cada registro deve conter mes, receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70, dataReuniao, presidenta, deliberacao e observacoes. Extraia o nome da presidenta quando constar no documento; se ausente, deixe o campo vazio. Use números decimais em reais; não misture nem repita totais consolidados em competências distintas. O mês da reunião não é o mês de competência. Não invente valores e use 0 apenas quando o documento não informar o indicador.`;
 
       try {
@@ -259,6 +282,29 @@
           callCopilotStructuredExtraction(targetType, rawText, fileCtx)
         ]);
         if (gemini && copilot) {
+          if (targetType === 'siope') {
+            const reconciled = { ...gemini, indicadores: { ...(gemini.indicadores || {}) } };
+            const indicatorKeys = ['mde', 'magisterio70', 'capitalVaat15', 'infantilVaat50', 'fomentoEti4'];
+            let conflictCount = 0;
+            indicatorKeys.forEach(key => {
+              const fromGemini = gemini.indicadores?.[key] || {};
+              const fromCopilot = copilot.indicadores?.[key] || {};
+              const indicator = { ...fromGemini };
+              ['exigido', 'apurado'].forEach(field => {
+                const first = Number(fromGemini[field]);
+                const second = Number(fromCopilot[field]);
+                if (Number.isFinite(first) && Number.isFinite(second) && Math.abs(first - second) >= 0.01) {
+                  indicator[`_${field}_conflito`] = { gemini: first, copilot: second };
+                  conflictCount += 1;
+                }
+              });
+              reconciled.indicadores[key] = indicator;
+            });
+            return {
+              data: { ...reconciled, _conflitos: conflictCount },
+              engine: 'Duplo: Gemini + Copilot (valores Gemini para conferência)'
+            };
+          }
           if (targetType === 'atas') {
             const geminiRecords = Array.isArray(gemini.registros) ? gemini.registros : [gemini];
             const copilotRecords = Array.isArray(copilot.registros) ? copilot.registros : [copilot];
@@ -305,6 +351,11 @@
     }
 
     function setExtractorStatus(targetType, htmlMsg) {
+      if (targetType === 'siope') {
+        const status = document.getElementById('siope-extract-status');
+        if (status) status.innerHTML = htmlMsg;
+        return;
+      }
       const el = document.getElementById(targetType === 'contadoria' ? 'cont-extract-status' : 'ata-extract-status');
       if (!el) return;
       const checkboxId = targetType === 'contadoria' ? 'cont-auto-sync' : 'ata-auto-sync';
@@ -401,8 +452,10 @@
       if (!file) return;
 
       const isCont = targetType === 'contadoria';
-      const textBox = document.getElementById(isCont ? 'cont-raw-text' : 'ata-raw-text');
-      setExtractorStatus(targetType, `<i class="fa-solid fa-spinner fa-spin"></i> Lendo arquivo <strong>${file.name}</strong> e extraindo os 11 indicadores com IA...`);
+      const isSiope = targetType === 'siope';
+      const textBox = document.getElementById(isSiope ? 'siope-raw-text' : (isCont ? 'cont-raw-text' : 'ata-raw-text'));
+      const safeFileName = typeof escapeHTML === 'function' ? escapeHTML(file.name) : file.name;
+      setExtractorStatus(targetType, `<i class="fa-solid fa-spinner fa-spin"></i> Lendo arquivo <strong>${safeFileName}</strong> ${isSiope ? 'e extraindo indicadores SIOPE com IA...' : 'e extraindo os 11 indicadores com IA...'}`);
 
       try {
         const base64Data = await readFileAsBase64(file);
@@ -433,6 +486,9 @@
           pageCount,
           extractedText
         };
+        if (isSiope) {
+          uploadedFileContext.siope.reportId = registerSiopeUpload(uploadedFileContext.siope);
+        }
 
         if (textBox) {
           textBox.value = extractedText
@@ -446,12 +502,12 @@
             : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> PDF carregado, mas o texto não pôde ser extraído localmente. Se estiver escaneado, configure uma IA com suporte multimodal e envie novamente.`);
         }
 
-        const detectedMonth = detectMonthFromTextOrFilename(file.name, extractedText);
+        const detectedMonth = isSiope ? null : detectMonthFromTextOrFilename(file.name, extractedText);
         if (detectedMonth) {
           setFormField([isCont ? 'cont-mes' : 'ata-mes'], String(detectedMonth));
         }
 
-        if (!isCont) {
+        if (!isCont && !isSiope) {
           const monthForCard = detectedMonth || Number(getFormField(['ata-mes'], '8'));
           registerAtaUploadCard(monthForCard, uploadedFileContext.atas);
         }
@@ -469,6 +525,7 @@
     async function callGeminiStructuredExtraction(targetType, rawText, fileCtx) {
       const apiKey = localStorage.getItem(API_KEY_STORAGE) || '';
       if (!apiKey) return null;
+      if (targetType === 'siope' && fileCtx?.mimeType?.startsWith('image/') && !fileCtx.base64Data) return null;
       const instruction = targetType === 'contadoria'
         ? `Você é o auditor e extrator contábil oficial do CACS-FUNDEB de Russas - CE (Lei nº 14.113/2020). Analise o documento da Prestação de Contas / Relatório do FUNDEB (e DAF Banco do Brasil, se houver) e extraia com precisão numérica exata (em reais, ponto decimal) os 11 indicadores obrigatórios e o mês de competência (1 a 12, sendo Janeiro=1 ... Agosto=8, Setembro=9, Outubro=10, Novembro=11, Dezembro=12):
 1. receitaFundeb: Transferências de Recurso do FUNDEB (código 001.7.5.1.50 ou equivalente).
@@ -483,6 +540,8 @@
 10. aplicacao30: Total de Despesas FUNDEB 30% (MDE).
 11. aplicacao70: Total de Despesas FUNDEB 70% (Remuneração Profissionais da Educação).
 Retorne APENAS JSON válido conforme o schema.`
+        : targetType === 'siope'
+          ? `Você é um extrator documental do SIOPE/FNDE. Leia o recibo oficial ou relatório anexado, inclusive texto, tabelas, imagens e páginas digitalizadas, e retorne somente um JSON válido conforme o schema. Extraia o número do bimestre do exercício 2026 (1–6), descrição do período, município, CNPJ, número do recibo, data e horário de transmissão, versão SIOPE, código de validação e observação/parecer. Para cada indicador (MDE, Magistério 70%, Capital VAAT 15%, Educação Infantil VAAT e Fomento ETI), extraia os percentuais exigido e apurado como números, sem o símbolo %. Leia os valores do arquivo anexado, não use dados externos ou valores de outros bimestres. Não invente nem infira campos que não estejam legíveis; quando não conseguir confirmar qualquer indicador ou o número do recibo/código, use null para o campo ausente.`
         : `Você é o extrator oficial de Atas do CACS-FUNDEB / CMER de Russas - CE. Analise o documento inteiro e retorne um objeto JSON com "registros", contendo um registro para cada mês de competência (1 a 12) que tenha valores financeiros discriminados. Extraia os 11 indicadores financeiros, a data da reunião, o nome da presidenta quando informado, a deliberação e as observações. Em atas consolidadas, separe os valores de cada mês em seu próprio registro, sem somar, dividir ou repetir valores entre meses. A competência é o mês analisado, não a data da reunião (por exemplo, uma reunião em abril pode deliberar sobre janeiro e fevereiro). Não invente dados; use 0 para indicador não informado e retorne registros vazio se não houver competência financeira identificável.`;
 
       const input = [{
@@ -519,7 +578,40 @@ type: 'object',
         },
         required: ['mes', 'receitaFundeb', 'complementoVAAT', 'complementoVAAF', 'complementoVAAR', 'outrasReceitas', 'aplicacoes', 'saldoMes', 'despesasMes', 'saldoAcumulado', 'aplicacao30', 'aplicacao70']
       };
-      const responseSchema = targetType === 'atas'
+      const siopeIndicatorSchema = {
+        type: 'object',
+        properties: {
+          exigido: { type: 'number' },
+          apurado: { type: 'number' }
+        },
+      };
+      const siopeResponseSchema = {
+        type: 'object',
+        properties: {
+          bimestre: { type: 'integer' },
+          periodoLabel: { type: 'string' },
+          municipio: { type: 'string' },
+          cnpj: { type: 'string' },
+          recibo: { type: 'string' },
+          dataTransmissao: { type: 'string' },
+          versaoSiope: { type: 'string' },
+          codigoValidacao: { type: 'string' },
+          observacao: { type: 'string' },
+          indicadores: {
+            type: 'object',
+            properties: {
+              mde: siopeIndicatorSchema,
+              magisterio70: siopeIndicatorSchema,
+              capitalVaat15: siopeIndicatorSchema,
+              infantilVaat50: siopeIndicatorSchema,
+              fomentoEti4: siopeIndicatorSchema
+            },
+          }
+        }
+      };
+      const responseSchema = targetType === 'siope'
+        ? siopeResponseSchema
+        : targetType === 'atas'
         ? {
     type: 'object',
             properties: {
@@ -807,10 +899,109 @@ if (attempt < AI_RETRY_DELAYS_MS.length) {
       showToast(`${records.length} competências de Ata preenchidas pela IA: ${monthNames.join(' e ')}.`);
     }
 
+    async function extractSiopeReportWithAI(rawText, fileCtx) {
+      if (!fileCtx?.fileName || !Number.isInteger(Number(fileCtx.reportId))) {
+        setExtractorStatus('siope', 'Selecione um recibo ou relatório SIOPE antes de iniciar a extração.');
+        return;
+      }
+
+      const provider = localStorage.getItem(AI_PROVIDER_STORAGE) || 'gemini';
+      const hasGemini = Boolean(localStorage.getItem(API_KEY_STORAGE));
+      const hasCopilot = Boolean(localStorage.getItem(COPILOT_KEY_STORAGE));
+      const missingCredentials = (provider === 'gemini' && !hasGemini) ||
+        (provider === 'copilot' && !hasCopilot) ||
+        (provider === 'dual' && (!hasGemini || !hasCopilot));
+      const updateReport = changes => {
+        const report = appState.siopeRelatorios.find(item => Number(item.id) === Number(fileCtx.reportId));
+        if (!report) return null;
+        Object.assign(report, changes);
+        saveState();
+        renderSiopeAttachments();
+        return report;
+      };
+
+      if (missingCredentials) {
+        updateReport({
+          status: 'error',
+          mensagem: 'Configure o motor IA nas configurações do aplicativo e anexe o documento novamente.'
+        });
+        setExtractorStatus('siope', 'Motor IA não configurado. Abra “Motor IA” na barra lateral, configure Gemini ou GitHub Models e anexe o relatório novamente.');
+        return;
+      }
+
+      setExtractorStatus('siope', `<i class="fa-solid fa-spinner fa-spin"></i> Analisando <strong>${escapeHTML(fileCtx.fileName)}</strong> com o motor IA. Os dados oficiais ainda não serão alterados.`);
+      const result = await callStructuredExtraction('siope', rawText, fileCtx);
+      const data = result?.data;
+      const indicatorKeys = ['mde', 'magisterio70', 'capitalVaat15', 'infantilVaat50', 'fomentoEti4'];
+      const indicatorsValid = indicatorKeys.every(key =>
+        Number.isFinite(data?.indicadores?.[key]?.exigido) &&
+        data.indicadores[key].exigido >= 0 && data.indicadores[key].exigido <= 100 &&
+        Number.isFinite(data?.indicadores?.[key]?.apurado) &&
+        data.indicadores[key].apurado >= -100 && data.indicadores[key].apurado <= 100);
+      const valid = Number.isInteger(data?.bimestre) && data.bimestre >= 1 && data.bimestre <= 6 &&
+        typeof data.recibo === 'string' && data.recibo.trim() &&
+        typeof data.codigoValidacao === 'string' && data.codigoValidacao.trim() &&
+        indicatorsValid;
+
+      if (!valid) {
+        updateReport({
+          status: 'error',
+          engine: result?.engine || '',
+          mensagem: 'A IA não confirmou o bimestre, recibo, código de validação e os cinco indicadores. Nenhum dado foi integrado.'
+        });
+        setExtractorStatus('siope', 'Não foi possível confirmar os campos essenciais do recibo (bimestre, número, código e indicadores). Nenhum dado oficial foi alterado; confira a legibilidade do arquivo e tente novamente.');
+        showToast('Extração SIOPE incompleta; os dados oficiais não foram alterados.');
+        return;
+      }
+
+      const normalizedIndicators = Object.fromEntries(indicatorKeys.map(key => {
+        const exigido = data.indicadores[key].exigido;
+        const apurado = data.indicadores[key].apurado;
+        return [key, { exigido, apurado, cumpriu: apurado >= exigido }];
+      }));
+      const bimestre = data.bimestre;
+      const candidate = {
+        bimestre,
+        periodoLabel: String(data.periodoLabel || `2026 • ${bimestre}º Bimestre`),
+        municipio: String(data.municipio || ''),
+        cnpj: String(data.cnpj || ''),
+        recibo: data.recibo.trim(),
+        dataTransmissao: String(data.dataTransmissao || ''),
+        versaoSiope: String(data.versaoSiope || ''),
+        codigoValidacao: data.codigoValidacao.trim(),
+        indicadores: normalizedIndicators,
+        observacao: String(data.observacao || '')
+      };
+      const report = updateReport({
+        status: 'review',
+        engine: result.engine,
+        dadosExtraidos: candidate,
+        mensagem: ''
+      });
+      if (!report) {
+        setExtractorStatus('siope', 'O documento foi lido, mas o registro local do anexo não foi encontrado.');
+        return;
+      }
+
+      const conflictCount = Number(data._conflitos || 0);
+      const reviewMessage = conflictCount
+        ? `Leitura concluída por ${result.engine}; ${conflictCount} divergência(s) entre motores. Confira os percentuais antes de integrar.`
+        : `Leitura concluída por ${result.engine}. Confira o ${bimestre}º bimestre, recibo ${candidate.recibo} e os indicadores abaixo antes de integrar.`;
+      setExtractorStatus('siope', escapeHTML(reviewMessage));
+      showToast('Relatório SIOPE lido. Confira os dados e use “Conferir e integrar” para atualizar os documentos.');
+    }
+
     async function extractDataWithAI(targetType, autoSyncFromUpload = false) {
       const isCont = targetType === 'contadoria';
-      const rawText = getFormField([isCont ? 'cont-raw-text' : 'ata-raw-text'], '');
       const fileCtx = uploadedFileContext[targetType];
+      const rawText = targetType === 'siope'
+        ? (fileCtx?.extractedText || '')
+        : getFormField([isCont ? 'cont-raw-text' : 'ata-raw-text'], '');
+
+      if (targetType === 'siope') {
+        await extractSiopeReportWithAI(rawText, fileCtx);
+        return;
+      }
 
       if (!rawText.trim() && !fileCtx) {
         showToast('Suba um arquivo (.pdf, .csv, .txt, .json) ou cole o texto antes de extrair.');

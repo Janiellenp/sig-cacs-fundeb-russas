@@ -17,6 +17,7 @@
     function ensureOfficialPdfAttachmentMonths() {
       const current = Array.isArray(appState.anexosOficiais) ? appState.anexosOficiais : [];
       const attachmentsByMonth = new Map();
+      const officialByMonth = new Map(OFFICIAL_PDF_ATTACHMENTS_2026.map(attachment => [Number(attachment.mes), attachment]));
       current.forEach(attachment => {
         const month = Number(attachment?.mes);
         if (Number.isInteger(month) && month >= 1 && month <= MESES.length) {
@@ -24,9 +25,25 @@
         }
       });
 
-      const changed = current.length !== attachmentsByMonth.size ||
-        MESES.some(month => !attachmentsByMonth.has(month.num));
-      appState.anexosOficiais = MESES.map(month => attachmentsByMonth.get(month.num) || {
+      const previous = MESES.map(month => attachmentsByMonth.get(month.num)).filter(Boolean);
+      appState.anexosOficiais = MESES.map(month => {
+        const existing = attachmentsByMonth.get(month.num);
+        const official = officialByMonth.get(month.num);
+        if (existing && official) {
+          const merged = { ...official, ...existing };
+          Object.keys(official).forEach(key => {
+            const value = existing[key];
+            if (value === undefined || value === null || value === '' ||
+                (Array.isArray(value) && value.length === 0)) {
+              merged[key] = official[key];
+            }
+          });
+          if (existing.status === 'pending' && official.status) merged.status = official.status;
+          return merged;
+        }
+        if (existing) return existing;
+        if (official) return JSON.parse(JSON.stringify(official));
+        return {
         mes: month.num,
         mesNome: `${month.nome}/2026`,
         arquivo: '',
@@ -45,7 +62,36 @@
         saldoFinal: null,
         dafCredito: null,
         observacaoTecnica: 'Aguardando anexação da prestação de contas oficial.'
+        };
       });
+      return JSON.stringify(previous) !== JSON.stringify(appState.anexosOficiais);
+    }
+
+    function ensureOfficialDocumentRecords() {
+      let changed = false;
+      const defaults = getDefaultState();
+      if (!appState.contadoria) appState.contadoria = {};
+      if (!appState.contadoria[10]) {
+        appState.contadoria[10] = defaults.contadoria[10];
+        changed = true;
+      }
+      if (!appState.atas) appState.atas = {};
+      if (!appState.atas[9]) {
+        appState.atas[9] = defaults.atas[9];
+        changed = true;
+      }
+      if (!Array.isArray(appState.atasAnexadas)) appState.atasAnexadas = [];
+      OFFICIAL_ATAS_ATTACHMENTS_2026.forEach(official => {
+        const alreadyRepresented = appState.atasAnexadas.some(existing =>
+          existing.id === official.id ||
+          (official.mesesCobertos || []).every(month =>
+            (existing.mesesCobertos || []).map(Number).includes(Number(month))));
+        if (!alreadyRepresented) {
+          appState.atasAnexadas.push(JSON.parse(JSON.stringify(official)));
+          changed = true;
+        }
+      });
+      appState.atasAnexadas.sort((a, b) => Number(a.mesesCobertos?.[0] || 0) - Number(b.mesesCobertos?.[0] || 0));
       return changed;
     }
 
@@ -109,6 +155,7 @@
 
     function loadState() {
       let institutionMigrated = false;
+      let siopeMigrated = false;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
@@ -127,6 +174,19 @@
           }
           if (!appState.anexosOficiais) appState.anexosOficiais = JSON.parse(JSON.stringify(OFFICIAL_PDF_ATTACHMENTS_2026));
           if (!appState.siopeBimestres) appState.siopeBimestres = JSON.parse(JSON.stringify(OFFICIAL_SIOPE_BIMESTRES_2026));
+          const siopeByBimester = new Map(appState.siopeBimestres.map(item => [Number(item.bimestre), item]));
+          OFFICIAL_SIOPE_BIMESTRES_2026.forEach(item => {
+            if (!siopeByBimester.has(item.bimestre)) {
+              siopeByBimester.set(item.bimestre, JSON.parse(JSON.stringify(item)));
+              siopeMigrated = true;
+            }
+          });
+          appState.siopeBimestres = Array.from(siopeByBimester.values())
+            .sort((a, b) => Number(a.bimestre) - Number(b.bimestre));
+          if (!Array.isArray(appState.siopeRelatorios)) {
+            appState.siopeRelatorios = [];
+            siopeMigrated = true;
+          }
           if (!appState.atasAnexadas) appState.atasAnexadas = JSON.parse(JSON.stringify(OFFICIAL_ATAS_ATTACHMENTS_2026));
           if (!appState.signedDocsRegistry) appState.signedDocsRegistry = {};
         } else {
@@ -137,11 +197,20 @@
         appState = getDefaultState();
       }
       const attachmentsMigrated = ensureOfficialPdfAttachmentMonths();
+      const officialDocumentsMigrated = ensureOfficialDocumentRecords();
       const ataCardsMigrated = ensureAtaCardsForSavedMonths();
       if (!appState.balanceteIA) appState.balanceteIA = buildLocalBalanceteText();
+      const balanceteText = String(appState.balanceteIA || '');
+      const localBalancetePrefix = 'BALANCETE CONSOLIDADO DE EXECUÇÃO FINANCEIRA DO FUNDEB — EXERCÍCIO 2026';
+      const currentBalancetePeriod = balanceteText.match(/\(JANEIRO A ([^)]+)\)/)?.[1];
+      const latestBalancetePeriod = MESES[(getTotals().ultimoMes || 1) - 1].nome.toUpperCase();
+      const isLocalBalancete = balanceteText.startsWith(`${localBalancetePrefix} (JANEIRO A `) &&
+        balanceteText.includes('\n----------------------------------------------------------------------------------------\n1. RECEITAS CONSOLIDADAS');
+      const balanceteMigrated = isLocalBalancete && currentBalancetePeriod !== latestBalancetePeriod;
+      if (balanceteMigrated) appState.balanceteIA = buildLocalBalanceteText();
       if (!appState.relatorioCruzadoIA) appState.relatorioCruzadoIA = buildLocalCrossAuditText();
       if (!appState.parecerAnual) appState.parecerAnual = buildLocalAnnualParecerText();
-      if (institutionMigrated || attachmentsMigrated || ataCardsMigrated) saveState();
+      if (institutionMigrated || attachmentsMigrated || officialDocumentsMigrated || ataCardsMigrated || siopeMigrated || balanceteMigrated) saveState();
     }
 
     function saveState() {
@@ -155,6 +224,147 @@
     function formatBRL(val) {
       const n = Number(val) || 0;
       return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[character]);
+    }
+
+    function registerSiopeUpload(fileCtx) {
+      if (!Array.isArray(appState.siopeRelatorios)) appState.siopeRelatorios = [];
+      const lastId = appState.siopeRelatorios.reduce((max, report) => Math.max(max, Number(report.id) || 0), 0);
+      const report = {
+        id: Math.max(Date.now(), lastId + 1),
+        arquivo: fileCtx.fileName,
+        mimeType: fileCtx.mimeType,
+        uploadedAt: new Date().toISOString(),
+        status: 'processing'
+      };
+      appState.siopeRelatorios.unshift(report);
+      saveState();
+      renderSiopeAttachments();
+      return report.id;
+    }
+
+    function renderSiopeAttachments() {
+      const query = (document.getElementById('siope-report-search')?.value || '').trim().toLocaleLowerCase('pt-BR');
+      const sGrid = document.getElementById('siope-anexos-grid');
+      if (sGrid) {
+        const officialRecords = (appState.siopeBimestres || []).filter(record => {
+          const searchable = `${record.periodoLabel} ${record.arquivo} ${record.recibo} ${record.codigoValidacao}`.toLocaleLowerCase('pt-BR');
+          return !query || searchable.includes(query);
+        });
+        sGrid.innerHTML = officialRecords.map(s => `
+          <div style="border:1px solid var(--border-light); border-left:4px solid var(--semed-orange); border-radius:12px; padding:14px; background:#FFFBEB; display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <strong style="font-size:13px; color:var(--russas-blue-dark);">${escapeHTML(s.periodoLabel)}</strong>
+              <span class="badge badge-info">Recibo Nº ${escapeHTML(s.recibo)}</span>
+            </div>
+            <div style="font-size:11px; color:var(--text-muted);">${escapeHTML(s.arquivo)}<br/>Transmitido em ${escapeHTML(s.dataTransmissao)} • Cód.: <span class="font-mono">${escapeHTML(s.codigoValidacao)}</span></div>
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              <span class="badge ${s.indicadores.magisterio70.cumpriu ? 'badge-ok' : 'badge-warn'}">Magistério 70%: ${s.indicadores.magisterio70.apurado.toFixed(2)}%</span>
+              <span class="badge ${s.indicadores.infantilVaat50.cumpriu ? 'badge-ok' : 'badge-warn'}">Ed. Inf. VAAT: ${s.indicadores.infantilVaat50.apurado.toFixed(2)}%</span>
+              <span class="badge ${s.indicadores.capitalVaat15.cumpriu ? 'badge-ok' : 'badge-warn'}">Capital VAAT: ${s.indicadores.capitalVaat15.apurado.toFixed(2)}%</span>
+              <span class="badge ${s.indicadores.mde.cumpriu ? 'badge-ok' : 'badge-warn'}">MDE 25%: ${s.indicadores.mde.apurado.toFixed(2)}%</span>
+              <span class="badge ${s.indicadores.fomentoEti4.cumpriu ? 'badge-ok' : 'badge-warn'}">ETI: ${s.indicadores.fomentoEti4.apurado.toFixed(2)}%</span>
+            </div>
+            <div>
+              <button class="orange-button" style="padding:7px 12px; font-size:11.5px;" onclick="openSiopeModal(${Number(s.bimestre)})">
+                <i class="fa-solid fa-file-shield"></i> Abrir Espelho Recibo SIOPE
+              </button>
+              ${s.arquivoUrl ? `<a class="secondary-button" style="display:inline-flex; padding:7px 12px; font-size:11.5px; text-decoration:none;" href="${escapeHTML(s.arquivoUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> PDF original</a>` : ''}
+            </div>
+          </div>
+        `).join('') || `<p class="text-muted">Nenhum recibo oficial corresponde à busca.</p>`;
+      }
+
+      const reportsGrid = document.getElementById('siope-report-search-results');
+      if (!reportsGrid) return;
+      const uploadedReports = (appState.siopeRelatorios || []).filter(report => {
+        const data = report.dadosExtraidos || {};
+        const searchable = [
+          report.arquivo, report.status, report.engine, report.textoExtraido,
+          data.periodoLabel, data.recibo, data.codigoValidacao, data.bimestre
+        ].join(' ').toLocaleLowerCase('pt-BR');
+        return !query || searchable.includes(query);
+      });
+      reportsGrid.innerHTML = uploadedReports.map(report => {
+        const data = report.dadosExtraidos;
+        const statusLabels = {
+          processing: 'Lendo documento com IA',
+          review: 'Aguardando conferência',
+          integrated: 'Integrado aos relatórios',
+          error: 'Leitura não concluída'
+        };
+        const statusClass = report.status === 'integrated' ? 'badge-ok' :
+          report.status === 'review' ? 'badge-warn' :
+            report.status === 'error' ? 'badge-warn' : 'badge-info';
+        const indicatorsSummary = data?.indicadores
+          ? `MDE ${Number(data.indicadores.mde.apurado).toFixed(2)}% • Magistério ${Number(data.indicadores.magisterio70.apurado).toFixed(2)}% • Capital VAAT ${Number(data.indicadores.capitalVaat15.apurado).toFixed(2)}% • Infantil VAAT ${Number(data.indicadores.infantilVaat50.apurado).toFixed(2)}% • ETI ${Number(data.indicadores.fomentoEti4.apurado).toFixed(2)}%`
+          : '';
+        return `
+          <article style="border:1px solid var(--border-light); border-left:4px solid var(--russas-blue); border-radius:10px; padding:12px; background:#F8FAFC;">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+              <strong>${escapeHTML(report.arquivo)}</strong>
+              <span class="badge ${statusClass}">${statusLabels[report.status] || 'Relatório anexado'}</span>
+            </div>
+            ${data ? `<p style="margin:8px 0 4px; font-size:12px;"><strong>${escapeHTML(data.periodoLabel || `5º Bimestre / 2026`)} • Recibo ${escapeHTML(data.recibo || 'não identificado')}</strong></p>
+              <p style="margin:0; font-size:11px; color:var(--text-muted);">${indicatorsSummary}</p>
+              <p style="margin:4px 0 0; font-size:11px; color:var(--text-muted);">Código: ${escapeHTML(data.codigoValidacao || 'não identificado')} • Extração: ${escapeHTML(report.engine || 'IA')}</p>` : ''}
+            ${report.status === 'error' ? `<p style="margin:8px 0 0; font-size:12px; color:var(--text-muted);">${escapeHTML(report.mensagem || 'Confira o arquivo e a configuração do motor IA.')}</p>` : ''}
+            ${report.status === 'review' ? `<button class="primary-button" style="margin-top:10px; padding:7px 12px; font-size:11.5px;" onclick="integrateSiopeReport(${Number(report.id)})"><i class="fa-solid fa-check"></i> Conferir e integrar ao SIOPE</button>` : ''}
+          </article>
+        `;
+      }).join('') || `<p class="text-muted">${query ? 'Nenhum relatório anexado corresponde à busca.' : 'Os relatórios anexados e lidos pela IA aparecerão aqui.'}</p>`;
+    }
+
+    function integrateSiopeReport(reportId) {
+      const report = (appState.siopeRelatorios || []).find(item => Number(item.id) === Number(reportId));
+      const data = report?.dadosExtraidos;
+      const indicatorKeys = ['mde', 'magisterio70', 'capitalVaat15', 'infantilVaat50', 'fomentoEti4'];
+      const valid = report?.status === 'review' && Number.isInteger(Number(data?.bimestre)) &&
+        Number(data.bimestre) >= 1 && Number(data.bimestre) <= 6 &&
+        typeof data?.recibo === 'string' && data.recibo.trim() &&
+        typeof data?.codigoValidacao === 'string' && data.codigoValidacao.trim() &&
+        indicatorKeys.every(key => Number.isFinite(Number(data?.indicadores?.[key]?.exigido)) &&
+          Number(data.indicadores[key].exigido) >= 0 && Number(data.indicadores[key].exigido) <= 100 &&
+          Number.isFinite(Number(data?.indicadores?.[key]?.apurado)) &&
+          Number(data.indicadores[key].apurado) >= -100 && Number(data.indicadores[key].apurado) <= 100);
+      if (!valid) {
+        showToast('Não foi possível validar os indicadores extraídos. Nenhum dado oficial foi alterado.');
+        return false;
+      }
+
+      const indicators = Object.fromEntries(indicatorKeys.map(key => {
+        const exigido = Number(data.indicadores[key].exigido);
+        const apurado = Number(data.indicadores[key].apurado);
+        return [key, { exigido, apurado, cumpriu: apurado >= exigido }];
+      }));
+      const record = {
+        ...data,
+        bimestre: Number(data.bimestre),
+        arquivo: report.arquivo,
+        indicadores: indicators,
+        observacao: String(data.observacao || 'Indicadores extraídos do relatório anexado e conferidos pelo usuário.')
+      };
+      const existingIndex = appState.siopeBimestres.findIndex(item => Number(item.bimestre) === record.bimestre);
+      if (existingIndex >= 0) appState.siopeBimestres[existingIndex] = record;
+      else appState.siopeBimestres.push(record);
+      appState.siopeBimestres.sort((a, b) => Number(a.bimestre) - Number(b.bimestre));
+      report.status = 'integrated';
+      report.integradoEm = new Date().toISOString();
+      appState.balanceteIA = buildLocalBalanceteText();
+      appState.parecerAnual = buildLocalAnnualParecerText();
+      saveState();
+      renderAll();
+      showToast(`Relatório SIOPE do ${record.bimestre}º bimestre integrado aos documentos oficiais.`);
+      return true;
     }
 
     function getQRCodeSize() {
@@ -253,25 +463,37 @@
     function getTotals() {
       let recFundeb = 0, vaat = 0, vaaf = 0, vaar = 0, outras = 0, aplic = 0;
       let despesas = 0, ap30 = 0, ap70 = 0, saldoFinal = 0, ultimoMes = 0;
+      const incompleteBreakdownMonths = [];
 
       MESES.forEach(m => {
         const c = appState.contadoria[m.num];
-        if (!c) return;
-        recFundeb += Number(c.receitaFundeb) || 0;
-        vaat += Number(c.complementoVAAT) || 0;
-        vaaf += Number(c.complementoVAAF) || 0;
-        vaar += Number(c.complementoVAAR) || 0;
-        outras += Number(c.outrasReceitas) || 0;
-        aplic += Number(c.aplicacoes) || 0;
-        despesas += Number(c.despesasMes) || 0;
-        ap30 += Number(c.aplicacao30) || 0;
-        ap70 += Number(c.aplicacao70) || 0;
-        saldoFinal = Number(c.saldoAcumulado) || saldoFinal;
+        const source = c || appState.atas[m.num];
+        if (!source) return;
+        recFundeb += Number(source.receitaFundeb) || 0;
+        vaat += Number(source.complementoVAAT) || 0;
+        vaaf += Number(source.complementoVAAF) || 0;
+        vaar += Number(source.complementoVAAR) || 0;
+        outras += Number(source.outrasReceitas) || 0;
+        aplic += Number(source.aplicacoes) || 0;
+        despesas += Number(source.despesasMes) || 0;
+        const hasApplicationSplit = ['aplicacao30', 'aplicacao70'].every(key =>
+          source[key] !== null && source[key] !== undefined && source[key] !== '' &&
+          Number.isFinite(Number(source[key])));
+        if (hasApplicationSplit) {
+          ap30 += Number(source.aplicacao30);
+          ap70 += Number(source.aplicacao70);
+        } else {
+          incompleteBreakdownMonths.push(m.num);
+        }
+        saldoFinal = Number(source.saldoAcumulado) || saldoFinal;
         ultimoMes = m.num;
       });
 
       const receitaTotal = recFundeb + vaat + vaaf + vaar + outras + aplic;
-      return { recFundeb, vaat, vaaf, vaar, outras, aplic, receitaTotal, despesas, ap30, ap70, saldoFinal, ultimoMes };
+      return {
+        recFundeb, vaat, vaaf, vaar, outras, aplic, receitaTotal, despesas, ap30, ap70, saldoFinal, ultimoMes,
+        incompleteBreakdownMonths
+      };
     }
 
     function renderDashboard() {
@@ -297,12 +519,18 @@
       document.getElementById('kpi-receita-total').textContent = formatBRL(t.receitaTotal);
       document.getElementById('kpi-receita-sub').textContent = `FUNDEB: ${formatBRL(t.recFundeb)} | VAAT+VAAF: ${formatBRL(t.vaat + t.vaaf)}`;
 
+      const latestSiope = appState.siopeBimestres[appState.siopeBimestres.length - 1];
       const pct70Receita = t.receitaTotal > 0 ? ((t.ap70 / t.receitaTotal) * 100).toFixed(2).replace('.', ',') : '0,00';
+      const splitNote = t.incompleteBreakdownMonths.length
+        ? ` | rateio 70%/30% incompleto: ${t.incompleteBreakdownMonths.map(month => MESES[month - 1].nome).join(', ')}`
+        : '';
       document.getElementById('kpi-70-total').textContent = formatBRL(t.ap70);
-      document.getElementById('kpi-70-sub').textContent = `SIOPE 4º Bim: 65,33% | Relação Receita: ${pct70Receita}%`;
+      document.getElementById('kpi-70-sub').textContent = `SIOPE ${latestSiope.bimestre}º Bim: ${latestSiope.indicadores.magisterio70.apurado.toFixed(2).replace('.', ',')}% | Relação Receita: ${pct70Receita}%${splitNote}`;
+      const officialSiopeBadge = document.querySelector('#base-official-summary')?.parentElement?.querySelector('.badge-info');
+      if (officialSiopeBadge) officialSiopeBadge.textContent = `SIOPE ${latestSiope.bimestre}º Bimestre: Nº ${latestSiope.recibo}`;
 
       document.getElementById('kpi-30-total').textContent = formatBRL(t.ap30);
-      document.getElementById('kpi-30-sub').textContent = `Material de consumo, serviços, obras e equipamentos`;
+      document.getElementById('kpi-30-sub').textContent = `Material de consumo, serviços, obras e equipamentos${splitNote}`;
 
       document.getElementById('kpi-saldo-atual').textContent = formatBRL(t.saldoFinal);
       document.getElementById('kpi-saldo-sub').textContent = `Conciliado até ${MESES[(t.ultimoMes || 8) - 1].nome}/2026 (BB)`;
@@ -315,22 +543,23 @@
     function renderLegalComplianceBars() {
       const container = document.getElementById('legal-bars-container');
       if (!container) return;
-      const siope4 = appState.siopeBimestres[appState.siopeBimestres.length - 1];
+      const latestSiope = appState.siopeBimestres[appState.siopeBimestres.length - 1];
+      const indicators = latestSiope.indicadores;
       const rows = [
-        { label: 'Remuneração Profissionais Educação Básica (Mín. 70% — Art. 212-A, XI CF)', apurado: siope4.indicadores.magisterio70.apurado, exigido: 70.00, color: '#F97316', ok: false },
-        { label: 'Educação Infantil — VAAT (Prop. 50% VAAT Total — Ind. 1.7 SIOPE)', apurado: siope4.indicadores.infantilVaat50.apurado, exigido: 50.66, color: '#0F9D58', ok: true },
-        { label: 'Despesas de Capital — VAAT (Mín. 15% — Art. 212-A, XI CF)', apurado: siope4.indicadores.capitalVaat15.apurado, exigido: 15.00, color: '#1453A6', ok: false },
-        { label: 'Fomento Educação em Tempo Integral — ETI (Mín. 4% — Art. 212-A, XV CF)', apurado: siope4.indicadores.fomentoEti4.apurado, exigido: 4.00, color: '#0F9D58', ok: true },
-        { label: 'Aplicação Mínima em MDE (Mín. 25% Impostos e Transf. — Art. 212 CF)', apurado: siope4.indicadores.mde.apurado, exigido: 25.00, color: '#EAB308', ok: false }
+        { label: 'Remuneração Profissionais Educação Básica (Art. 212-A, XI CF)', data: indicators.magisterio70, color: '#F97316' },
+        { label: 'Educação Infantil — VAAT (Ind. 1.7 SIOPE)', data: indicators.infantilVaat50, color: '#0F9D58' },
+        { label: 'Despesas de Capital — VAAT (Art. 212-A, XI CF)', data: indicators.capitalVaat15, color: '#1453A6' },
+        { label: 'Fomento Educação em Tempo Integral — ETI (Art. 212-A, XV CF)', data: indicators.fomentoEti4, color: '#0F9D58' },
+        { label: 'Aplicação Mínima em MDE (Art. 212 CF)', data: indicators.mde, color: '#EAB308' }
       ];
 
       container.innerHTML = rows.map(r => {
-        const widthPct = Math.min(100, Math.max(4, (r.apurado / Math.max(r.exigido, r.apurado)) * 100));
+        const widthPct = Math.min(100, Math.max(4, (r.data.apurado / Math.max(r.data.exigido, r.data.apurado)) * 100));
         return `
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11.5px; font-weight:700;">
               <span>${r.label}</span>
-              <span class="badge ${r.ok ? 'badge-ok' : 'badge-warn'}">${r.apurado.toFixed(2).replace('.', ',')}% / ${r.exigido.toFixed(2).replace('.', ',')}%</span>
+              <span class="badge ${r.data.cumpriu ? 'badge-ok' : 'badge-warn'}">${r.data.apurado.toFixed(2).replace('.', ',')}% / ${r.data.exigido.toFixed(2).replace('.', ',')}%</span>
             </div>
             <div class="progress-track">
               <div class="progress-fill" style="width:${widthPct}%; background:${r.color};"></div>
@@ -338,15 +567,17 @@
           </div>
         `;
       }).join('');
+      const heading = container.closest('.dashboard-card')?.querySelector('.section-subtitle');
+      if (heading) heading.textContent = `Indicadores acumulados — ${latestSiope.periodoLabel} • Recibo ${latestSiope.recibo}`;
     }
 
     function renderMonthlySVGChart() {
       const container = document.getElementById('chart-monthly-container');
       if (!container) return;
 
-      const activeMonths = MESES.filter(m => appState.contadoria[m.num]);
+      const activeMonths = MESES.filter(m => appState.contadoria[m.num] || appState.atas[m.num]);
       const data = activeMonths.map(m => {
-        const c = appState.contadoria[m.num];
+        const c = appState.contadoria[m.num] || appState.atas[m.num];
         const rec = (c.receitaFundeb + c.complementoVAAT + c.complementoVAAF + c.complementoVAAR + c.outrasReceitas + c.aplicacoes) / 1e6;
         const desp = c.despesasMes / 1e6;
         const saldo = c.saldoAcumulado / 1e6;
@@ -408,13 +639,14 @@
     function renderSiopeSVGChart() {
       const container = document.getElementById('chart-siope-container');
       if (!container) return;
-      const s4 = appState.siopeBimestres[appState.siopeBimestres.length - 1].indicadores;
+      const latestSiope = appState.siopeBimestres[appState.siopeBimestres.length - 1];
+      const indicators = latestSiope.indicadores;
       const items = [
-        { label: 'Magistério 70%', apurado: s4.magisterio70.apurado, exigido: 70.00, ok: false },
-        { label: 'Ed. Inf. VAAT', apurado: s4.infantilVaat50.apurado, exigido: 50.66, ok: true },
-        { label: 'MDE 25%', apurado: s4.mde.apurado, exigido: 25.00, ok: false },
-        { label: 'Capital VAAT', apurado: s4.capitalVaat15.apurado, exigido: 15.00, ok: false },
-        { label: 'Fomento ETI', apurado: s4.fomentoEti4.apurado, exigido: 4.00, ok: true }
+        { label: 'Magistério 70%', ...indicators.magisterio70 },
+        { label: 'Ed. Inf. VAAT', ...indicators.infantilVaat50 },
+        { label: 'MDE 25%', ...indicators.mde },
+        { label: 'Capital VAAT', ...indicators.capitalVaat15 },
+        { label: 'Fomento ETI', ...indicators.fomentoEti4 }
       ];
 
       const W = 560, H = 250, padL = 44, padR = 16, padT = 22, padB = 34;
@@ -437,7 +669,7 @@
         const barW = 24;
         const yAp = yScale(it.apurado);
         const yEx = yScale(it.exigido);
-        const fill = it.ok ? '#0F9D58' : '#F97316';
+        const fill = it.cumpriu ? '#0F9D58' : '#F97316';
 
         bars += `
           <rect x="${cx - barW - 2}" y="${yAp}" width="${barW}" height="${padT + plotH - yAp}" rx="4" fill="${fill}">
@@ -458,10 +690,14 @@
           ${bars}
         </svg>
       `;
+      const heading = document.getElementById('siope-chart-title');
+      if (heading) heading.textContent = `Indicadores Constitucionais SIOPE (${latestSiope.periodoLabel.replace('2026 • ', '')})`;
+      const subtitle = document.getElementById('siope-chart-subtitle');
+      if (subtitle) subtitle.textContent = `Percentual apurado vs. mínimo exigido • Recibo Nº ${latestSiope.recibo}`;
     }
 
     /* ===================================================================== */
-    /* CONTADORIA, ANEXOS OFICIAIS (JAN–DEZ) E RECIBOS SIOPE (1º–4º BIM.)   */
+    /* CONTADORIA, ANEXOS OFICIAIS (JAN–DEZ) E RECIBOS SIOPE                */
     /* ===================================================================== */
     function renderContadoriaTab() {
       // 1. Cards de prestação de contas para todos os meses do exercício
@@ -508,29 +744,7 @@
       }
 
       // 2. Grid dos 4 Recibos SIOPE
-      const sGrid = document.getElementById('siope-anexos-grid');
-      if (sGrid) {
-        sGrid.innerHTML = appState.siopeBimestres.map(s => `
-          <div style="border:1px solid var(--border-light); border-left:4px solid var(--semed-orange); border-radius:12px; padding:14px; background:#FFFBEB; display:flex; flex-direction:column; gap:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-              <strong style="font-size:13px; color:var(--russas-blue-dark);">${s.periodoLabel}</strong>
-              <span class="badge badge-info">Recibo Nº ${s.recibo}</span>
-            </div>
-            <div style="font-size:11px; color:var(--text-muted);">Transmitido em ${s.dataTransmissao} • Cód.: <span class="font-mono">${s.codigoValidacao}</span></div>
-            <div style="display:flex; flex-wrap:wrap; gap:5px;">
-              <span class="badge ${s.indicadores.magisterio70.cumpriu ? 'badge-ok' : 'badge-warn'}">Magistério 70%: ${s.indicadores.magisterio70.apurado.toFixed(2)}%</span>
-              <span class="badge ${s.indicadores.infantilVaat50.cumpriu ? 'badge-ok' : 'badge-warn'}">Ed. Inf. VAAT: ${s.indicadores.infantilVaat50.apurado.toFixed(2)}%</span>
-              <span class="badge ${s.indicadores.capitalVaat15.cumpriu ? 'badge-ok' : 'badge-warn'}">Capital VAAT: ${s.indicadores.capitalVaat15.apurado.toFixed(2)}%</span>
-              <span class="badge ${s.indicadores.fomentoEti4.cumpriu ? 'badge-ok' : 'badge-warn'}">ETI: ${s.indicadores.fomentoEti4.apurado.toFixed(2)}%</span>
-            </div>
-            <div>
-              <button class="orange-button" style="padding:7px 12px; font-size:11.5px;" onclick="openSiopeModal(${s.bimestre})">
-                <i class="fa-solid fa-file-shield"></i> Abrir Espelho Recibo SIOPE
-              </button>
-            </div>
-          </div>
-        `).join('');
-      }
+      renderSiopeAttachments();
 
       // 3. Tabela Consolidada da Contadoria
       const tbody = document.getElementById('contadoria-table-body');
@@ -538,22 +752,24 @@
       if (tbody && tfoot) {
         let rowsHtml = '';
         MESES.forEach(m => {
-          const c = appState.contadoria[m.num];
+          const c = appState.contadoria[m.num] || appState.atas[m.num];
           if (!c) return;
+          const ataOnly = !appState.contadoria[m.num];
+          const amount = value => value === null || value === undefined ? '—' : formatBRL(value);
           rowsHtml += `
             <tr>
-              <td><strong>${m.nome}/2026</strong></td>
-              <td class="text-right">${formatBRL(c.receitaFundeb)}</td>
-              <td class="text-right">${formatBRL(c.complementoVAAT)}</td>
-              <td class="text-right">${formatBRL(c.complementoVAAF)}</td>
-              <td class="text-right">${formatBRL((c.complementoVAAR || 0) + (c.outrasReceitas || 0))}</td>
-              <td class="text-right">${formatBRL(c.aplicacoes)}</td>
-              <td class="text-right"><strong>${formatBRL(c.despesasMes)}</strong></td>
-              <td class="text-right">${formatBRL(c.aplicacao30)}</td>
-              <td class="text-right">${formatBRL(c.aplicacao70)}</td>
-              <td class="text-right" style="color:var(--russas-blue); font-weight:800;">${formatBRL(c.saldoAcumulado)}</td>
+              <td><strong>${m.nome}/2026</strong>${ataOnly ? '<br/><small>Fonte: Ata; sem rateio 70%/30%</small>' : ''}</td>
+              <td class="text-right">${amount(c.receitaFundeb)}</td>
+              <td class="text-right">${amount(c.complementoVAAT)}</td>
+              <td class="text-right">${amount(c.complementoVAAF)}</td>
+              <td class="text-right">${amount((c.complementoVAAR || 0) + (c.outrasReceitas || 0))}</td>
+              <td class="text-right">${amount(c.aplicacoes)}</td>
+              <td class="text-right"><strong>${amount(c.despesasMes)}</strong></td>
+              <td class="text-right">${amount(c.aplicacao30)}</td>
+              <td class="text-right">${amount(c.aplicacao70)}</td>
+              <td class="text-right" style="color:var(--russas-blue); font-weight:800;">${amount(c.saldoAcumulado)}</td>
               <td class="text-center">
-                <button class="secondary-button" style="padding:4px 9px; font-size:11px;" onclick="loadContadoriaIntoForm(${m.num})">Editar</button>
+                <button class="secondary-button" style="padding:4px 9px; font-size:11px;" onclick="loadContadoriaIntoForm(${m.num})">${ataOnly ? 'Lançar Contadoria' : 'Editar'}</button>
               </td>
             </tr>
           `;
@@ -575,6 +791,13 @@
             <td class="text-right">${formatBRL(t.saldoFinal)}</td>
             <td class="text-center">—</td>
           </tr>
+          ${t.incompleteBreakdownMonths.length ? `
+            <tr>
+              <td colspan="11" style="text-align:left; color:#92400E; background:#FFFBEB; font-size:11px;">
+                Rateio 70%/30% parcial: a Ata de ${t.incompleteBreakdownMonths.map(month => MESES[month - 1].nome).join(', ')} não discrimina essas despesas.
+              </td>
+            </tr>
+          ` : ''}
         `;
       }
 
@@ -891,6 +1114,13 @@
         fundamento: 'Lei nº 14.113/2020 e Constituição Federal',
         ultimaCompetenciaCadastrada: getLatestAddedMonth(),
         totais: t,
+        siopeBimestres: appState.siopeBimestres || [],
+        siopeRelatoriosAnexados: (appState.siopeRelatorios || []).map(report => ({
+          arquivo: report.arquivo,
+          status: report.status,
+          engine: report.engine || null,
+          dadosExtraidos: report.dadosExtraidos || null
+        })),
         meses: contRows
       };
     }
@@ -918,7 +1148,7 @@
             'Os resultados devem ser considerados convergentes somente quando apontarem para o mesmo fato financeiro ou documental. Divergências entre os motores devem ser submetidas à conferência humana da Contadoria e do CACS-FUNDEB antes da assinatura oficial.',
             '',
             'D. RASTREABILIDADE',
-            'Base utilizada: Contadoria, Atas, SIOPE/FNDE e dados consolidados de Jan–Ago/2026.'
+            'Base utilizada: Contadoria, Atas, SIOPE/FNDE e dados financeiros de Jan–Ago/2026.'
           ].join('\n');
         }
         return geminiResult || copilotResult;
@@ -1013,28 +1243,34 @@
 
     async function downloadStandaloneDesktopApp() {
       try {
-        const [cssResponse, letterheadResponse, ...moduleResponses] = await Promise.all([
+        const [cssResponse, letterheadResponse, siopePdfResponse, ...moduleResponses] = await Promise.all([
           fetch('./styles.css'),
           fetch('./assets/PAPEL-TIMBRADO-CMER-2026.png'),
+          fetch('./assets/SIOPE-5-BIMESTRE-2026.pdf'),
           ...APP_MODULES.map(modulePath => fetch('./' + modulePath))
         ]);
-        if (!cssResponse.ok || !letterheadResponse.ok || moduleResponses.some(response => !response.ok)) {
+        if (!cssResponse.ok || !letterheadResponse.ok || !siopePdfResponse.ok || moduleResponses.some(response => !response.ok)) {
           throw new Error('Os arquivos do aplicativo não puderam ser carregados.');
         }
-        const [cssText, letterheadBlob, ...moduleTexts] = await Promise.all([
+        const [cssText, letterheadBlob, siopePdfBlob, ...moduleTexts] = await Promise.all([
           cssResponse.text(),
           letterheadResponse.blob(),
+          siopePdfResponse.blob(),
           ...moduleResponses.map(response => response.text())
         ]);
-        const letterheadDataUrl = await new Promise((resolve, reject) => {
+        const blobToDataUrl = blob => new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || ''));
-          reader.onerror = () => reject(new Error('O papel timbrado não pôde ser incorporado ao arquivo offline.'));
-          reader.readAsDataURL(letterheadBlob);
+          reader.onerror = () => reject(new Error('Um dos arquivos de referência não pôde ser incorporado ao aplicativo offline.'));
+          reader.readAsDataURL(blob);
         });
-        const offlineModuleTexts = moduleTexts.map(text =>
-          text.replaceAll('assets/PAPEL-TIMBRADO-CMER-2026.png', letterheadDataUrl)
-        );
+        const [letterheadDataUrl, siopePdfDataUrl] = await Promise.all([
+          blobToDataUrl(letterheadBlob),
+          blobToDataUrl(siopePdfBlob)
+        ]);
+        const offlineModuleTexts = moduleTexts.map(text => text
+          .replaceAll('assets/PAPEL-TIMBRADO-CMER-2026.png', letterheadDataUrl)
+          .replaceAll('assets/SIOPE-5-BIMESTRE-2026.pdf', siopePdfDataUrl));
         saveState();
         const docClone = document.documentElement.cloneNode(true);
         docClone.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));

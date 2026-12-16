@@ -270,6 +270,33 @@
         saldoFinal: 19265823.04,
         dafCredito: 13793487.06,
         observacaoTecnica: 'Acompanha Recibo SIOPE 4º Bimestre/2026 (Nº 452189-3, Cód. DBFB17.71CF10.A41374.F24B13): MDE 19,64% (Mín 25%), Magistério 65,33% (Mín 70%), Capital VAAT 11,66% (Mín 15%), Ed. Infantil VAAT 55,79% (Sim) e Fomento ETI 4,51% (Sim).'
+      },
+      {
+        mes: 10,
+        mesNome: 'Outubro/2026',
+        arquivo: 'PRESTAÇÃO DE CONTAS MÊS DE OUTUBRO .pdf',
+        paginas: 7,
+        dataProtocolo: '08/12/2026 (Recibo SIOPE 5º Bimestre)',
+        status: 'processed',
+        receitasDetalhe: [
+          { codigo: '001.3.2.1.01.0.1.10.15.00', descricao: 'Rec. de Rem. de Dep. Banc. de Rec. Vinc. - FUNDEB', valor: 162437.11 },
+          { codigo: '001.7.1.5.50.0.1.00.00.00', descricao: 'Transferências de Complementação da União ao FUNDEB VAAT', valor: 4543688.81 },
+          { codigo: '001.7.1.5.51.0.1.00.00.00', descricao: 'Transferências de Complementação da União ao FUNDEB VAAF', valor: 3262724.23 },
+          { codigo: '001.7.1.5.53.0.1.00.00.00', descricao: 'Transf. de Rec. de Compl. da União ao FUNDEB ETI - Princ.', valor: 0.00 },
+          { codigo: '001.7.5.1.50.0.1.00.00.00', descricao: 'Transferências de Recurso do FUNDEB', valor: 5403933.79 },
+          { codigo: '001.9.2.2.99.0.1.00.00.00', descricao: 'Outras Restituições - Principal', valor: 0.00 }
+        ],
+        totalReceitas: 13372783.94,
+        despesas70: 6494731.77,
+        despesas30: 2180815.14,
+        extraOrcamentarias: 1271722.87,
+        restosAPagar: 110017.87,
+        estornoOrcamentario: 0.00,
+        totalDespesas: 10057287.65,
+        saldoAnterior: 20320116.30,
+        saldoFinal: 23635612.59,
+        dafCredito: 13208280.63,
+        observacaoTecnica: 'Valores extraídos do resumo financeiro da página 2; total de créditos FUNDEB no DAF (página 6): R$ 13.208.280,63. Conferência aritmética: saldo anterior de R$ 20.320.116,30 + receitas de R$ 13.372.783,94 − despesas de R$ 10.057.287,65 = saldo final de R$ 23.635.612,59. O recibo SIOPE do 5º bimestre consta na página 7.'
       }
     ];
 
@@ -341,6 +368,24 @@
           fomentoEti4: { exigido: 4.00, apurado: 4.51, cumpriu: true }
         },
         observacao: 'Cumprimento da Educação Infantil VAAT (55,79%) e Fomento ETI (4,51% > 4,00%); trajetória ascendente em Magistério (65,33%), MDE (19,64%) e Capital VAAT (11,66%).'
+      },
+      {
+        bimestre: 5,
+        periodoLabel: '2026 • 5º Bimestre (Jan–Out)',
+        arquivo: 'SIOPE MÊS DE OUTUBRO.pdf',
+        arquivoUrl: 'assets/SIOPE-5-BIMESTRE-2026.pdf',
+        recibo: '459024-1',
+        dataTransmissao: '08/12/2026 às 08:30:04',
+        versaoSiope: 'SIOPE 26.0.4.9',
+        codigoValidacao: 'DBC0F0.71CF10.90C674.F240D8.',
+        indicadores: {
+          mde: { exigido: 25.00, apurado: 20.52, cumpriu: false },
+          magisterio70: { exigido: 70.00, apurado: 66.79, cumpriu: false },
+          capitalVaat15: { exigido: 15.00, apurado: 10.52, cumpriu: false },
+          infantilVaat50: { exigido: 50.65, apurado: 55.54, cumpriu: true },
+          fomentoEti4: { exigido: 4.00, apurado: 5.68, cumpriu: true }
+        },
+        observacao: 'No 5º bimestre, Educação Infantil VAAT (55,54%) e Fomento ETI (5,68%) superaram os mínimos informados. MDE (20,52%), Magistério (66,79%) e Capital VAAT (10,52%) permanecem abaixo dos respectivos mínimos.'
       }
     ];
 
@@ -514,12 +559,42 @@
         divergenciaDetectada: null,
         transcricaoResumo: 'Aos 23 dias do mês de setembro de 2026, às 14h, na sede do CMER, após exibição de vídeo sobre a Câmara do FUNDEB e exame detalhado das pastas comprobatórias, os conselheiros aprovaram por unanimidade a prestação de contas de Julho de 2026.'
       },
+      {
+        id: 'ata-set-2026',
+        mesesCobertos: [9],
+        competenciaLabel: 'Setembro / 2026',
+        arquivo: 'ATA CACS-FUNDEB SETEMBRO 2026.docx',
+        paginas: 0,
+        statusDocumento: 'attached',
+        dataReuniao: '18 de novembro de 2026, às 14h00',
+        localReuniao: 'Sede do CMER — Rua Dr. José Ramalho, nº 1472, Russas - CE',
+        presidenta: 'Francisca Celma Rodrigues',
+        contador: 'Francisco Hélio Barbosa da Silva',
+        redacao: 'Antonio Janielle Nogueira Pinheiro (Secretário do CMER)',
+        conselheirosPresentes: [],
+        deliberacoes: [
+          'Apreciação e aprovação do balancete do FUNDEB referente a setembro de 2026.',
+          'Receitas: FUNDEB R$ 5.789.702,56; VAAT R$ 4.543.694,43; VAAF R$ 3.275.863,56; VAAR R$ 0,00; rendimentos R$ 147.908,21; total R$ 13.757.168,76.',
+          'Despesas gerais de setembro: R$ 12.702.875,50. Saldo em 30/09/2026: R$ 20.320.116,30.',
+          'A documentação comprobatória foi disponibilizada e conferida pelos conselheiros; as dúvidas foram esclarecidas pelo contador.'
+        ],
+        statusAuditoria: 'DADOS EXTRAÍDOS — AGUARDANDO CONFERÊNCIA HUMANA',
+        divergenciaDetectada: null,
+        transcricaoResumo: 'Ata de prestação de contas de setembro/2026. Reunião ordinária em 18/11/2026, às 14h, na sede do CMER, presidida por Francisca Celma Rodrigues, com apresentação do contador Francisco Hélio Barbosa da Silva e redação de Antonio Janielle Nogueira Pinheiro. O balancete de setembro foi aprovado; receitas totalizaram R$ 13.757.168,76, despesas gerais R$ 12.702.875,50 e saldo em 30/09/2026 R$ 20.320.116,30. A Ata não discrimina os valores de despesas 70% e 30%.'
+      },
       createPendingAtaAttachment(8, {
         deliberacoes: [
           'Demonstrativo da Contadoria (Receitas R$ 13.931.900,02 | Despesas R$ 12.507.160,49 | Saldo R$ 19.265.823,04) e Recibo SIOPE 4º Bimestre (Nº 452189-3) já se encontram anexados.',
           'Pendente apenas o upload do arquivo PDF da Ata assinada referente à apreciação do mês de Agosto/2026.'
         ],
         transcricaoResumo: 'Competência Agosto/2026 aguardando upload da Ata oficial assinada pelos conselheiros do CACS-FUNDEB.'
+      }),
+      createPendingAtaAttachment(10, {
+        deliberacoes: [
+          'Demonstrativo oficial de outubro/2026 e recibo SIOPE do 5º bimestre já constam na base.',
+          'Aguardando anexação da Ata assinada da reunião de prestação de contas de Outubro/2026.'
+        ],
+        transcricaoResumo: 'Competência Outubro/2026: prestação de contas e SIOPE cadastrados; Ata de aprovação ainda não anexada.'
       })
     ];
 
@@ -534,13 +609,15 @@
         5: { receitaFundeb: 6292132.08, complementoVAAT: 3856841.03, complementoVAAF: 2845986.72, complementoVAAR: 0.00, outrasReceitas: 0.00, aplicacoes: 156335.62, saldoMes: 463731.44, despesasMes: 12687564.01, saldoAcumulado: 19910529.78, aplicacao30: 2675784.00, aplicacao70: 8459940.66 },
         6: { receitaFundeb: 7000746.26, complementoVAAT: 4125172.59, complementoVAAF: 3018482.10, complementoVAAR: 0.00, outrasReceitas: 0.00, aplicacoes: 168211.77, saldoMes: 477006.15, despesasMes: 13835606.57, saldoAcumulado: 20387535.93, aplicacao30: 2714639.24, aplicacao70: 9222318.78 },
         7: { receitaFundeb: 5135420.24, complementoVAAT: 4125172.59, complementoVAAF: 3018482.10, complementoVAAR: 0.00, outrasReceitas: 0.00, aplicacoes: 163358.31, saldoMes: -2546452.42, despesasMes: 16326036.08, saldoAcumulado: 17841083.51, aplicacao30: 4560598.31, aplicacao70: 10151260.46 },
-        8: { receitaFundeb: 6173588.73, complementoVAAT: 4399733.95, complementoVAAF: 3219714.24, complementoVAAR: 0.00, outrasReceitas: 0.00, aplicacoes: 138863.10, saldoMes: 1424739.53, despesasMes: 12507160.49, saldoAcumulado: 19265823.04, aplicacao30: 2154524.26, aplicacao70: 8401626.09 }
+        8: { receitaFundeb: 6173588.73, complementoVAAT: 4399733.95, complementoVAAF: 3219714.24, complementoVAAR: 0.00, outrasReceitas: 0.00, aplicacoes: 138863.10, saldoMes: 1424739.53, despesasMes: 12507160.49, saldoAcumulado: 19265823.04, aplicacao30: 2154524.26, aplicacao70: 8401626.09 },
+        10: { receitaFundeb: 5403933.79, complementoVAAT: 4543688.81, complementoVAAF: 3262724.23, complementoVAAR: 0.00, outrasReceitas: 0.00, aplicacoes: 162437.11, saldoMes: 3315496.29, despesasMes: 10057287.65, saldoAcumulado: 23635612.59, aplicacao30: 2180815.14, aplicacao70: 6494731.77 }
       };
 
       const sampleAtas = {};
       Object.keys(sampleContadoria).forEach(m => {
         const c = sampleContadoria[m];
         const mNum = Number(m);
+        if (mNum === 10) return;
         const ataMeta = OFFICIAL_ATAS_ATTACHMENTS_2026.find(a => a.mesesCobertos.includes(mNum));
         const despesasAta = mNum === 4 ? 10831981.44 : c.despesasMes;
 
@@ -558,6 +635,23 @@
             : 'Registrado em Ata.'
         };
       });
+      sampleAtas[9] = {
+        receitaFundeb: 5789702.56,
+        complementoVAAT: 4543694.43,
+        complementoVAAF: 3275863.56,
+        complementoVAAR: 0.00,
+        outrasReceitas: 0.00,
+        aplicacoes: 147908.21,
+        saldoMes: 1054293.26,
+        despesasMes: 12702875.50,
+        saldoAcumulado: 20320116.30,
+        aplicacao30: null,
+        aplicacao70: null,
+        dadosParciais: true,
+        dataReuniao: '18 de novembro de 2026, às 14h00',
+        deliberacao: 'Aprovada pelos conselheiros presentes; a Ata não discrimina as despesas entre 70% e 30%.',
+        observacoes: 'ATA CACS-FUNDEB SETEMBRO 2026.docx • Presidenta: Francisca Celma Rodrigues • Contador: Francisco Hélio Barbosa da Silva.'
+      };
 
       const samplePareceres = {};
       Object.keys(sampleContadoria).forEach(m => {
@@ -572,6 +666,8 @@
           samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº 04/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência Analisada: Abril de 2026\nReferência Documental: Prestação de Contas FUNDEB Abril/2026 (Contadoria) e Ata da Reunião Ordinária de 16/06/2026 (ATA CACS-FUNDEB MÊS DE ABRIL.pdf).\n\n1. ANÁLISE FINANCEIRA E CONFORMIDADE LEGAL (LEI Nº 14.113/2020):\nNo mês de Abril/2026, o Município de Russas - CE auferiu Receita Total do FUNDEB de ${formatBRL(totalRec)} (sendo R$ 5.844.401,18 de transferências ordinárias, R$ 3.644.693,47 de Complemento VAAT, R$ 2.702.357,49 de Complemento VAAF, R$ 2.552,90 de Outras Restituições e R$ 185.635,12 de rendimentos bancários). As despesas com remuneração dos profissionais da educação básica (70%) somaram ${formatBRL(c.aplicacao70)} (${pct70}% da receita mensal) e as despesas de MDE (30%) totalizaram ${formatBRL(c.aplicacao30)}, encerrando o período com saldo conciliado de ${formatBRL(c.saldoAcumulado)}.\n\n2. RESSALVA DE ERRO MATERIAL NA LAVRATURA DA ATA:\nNo cruzamento automatizado entre o Demonstrativo da Contadoria e a Ata de 16/06/2026, verificou-se que a Ata consignou o montante de R$ 10.831.981,44 a título de Despesas Gerais de Abril, divergindo em exatos R$ 6.000.000,00 do total efetivamente executado no balancete contábil (R$ 16.831.981,44 = R$ 8.561.257,37 [70%] + R$ 6.607.494,11 [30%] + R$ 1.663.229,96 [Extraorçamentárias]), embora o Saldo Final em 30/04/2026 (R$ 19.446.798,34) esteja perfeitamente conciliado. Recomenda-se o registro de Errata / Apostilamento na Ata subsequente.\n\n3. CONCLUSÃO DO PARECER:\nOpina-se pela APROVAÇÃO COM RESSALVA DE APOSTILAMENTO DA ATA da prestação de contas de Abril/2026.`;
         } else if (mNum === 8) {
           samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº 08/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência Analisada: Agosto de 2026\nReferência Documental: Prestação de Contas FUNDEB Agosto/2026 (Contadoria), DAF Banco do Brasil e Recibo SIOPE 4º Bimestre/2026 (Nº 452189-3).\n\n1. ANÁLISE FINANCEIRA E INDICADORES SIOPE (4º BIMESTRE):\nEm Agosto/2026, a Receita Total do FUNDEB alcançou ${formatBRL(totalRec)}, com aplicação de ${formatBRL(c.aplicacao70)} na remuneração dos profissionais do magistério (70%), ${formatBRL(c.aplicacao30)} nas demais ações de MDE (30%) e saldo financeiro conciliado em 31/08/2026 de ${formatBRL(c.saldoAcumulado)}. Conforme o Recibo SIOPE nº 452189-3, o Município já cumpre antecipadamente os indicadores de Educação Infantil VAAT (55,79% > 50,66%) e Fomento ETI (4,51% > 4,00%), mantendo curva ascendente no Magistério (65,33%) e MDE (19,64%).\n\n2. PENDÊNCIA FORMAL DE ANEXAÇÃO DA ATA:\nEncontra-se pendente apenas a juntada do arquivo PDF da Ata assinada referente à deliberação de Agosto/2026 para encerramento da conformidade documental do bimestre.\n\n3. CONCLUSÃO DO PARECER:\nOpina-se pela REGULARIDADE CONTÁBIL E FISCAL da execução de Agosto/2026, condicionada à juntada da Ata ordinária assinada.`;
+        } else if (mNum === 10) {
+          samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº 10/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência analisada: Outubro de 2026.\nReferência documental: Prestação de Contas FUNDEB Outubro/2026, resumo financeiro (página 2), demonstrativo DAF Banco do Brasil e recibo SIOPE do 5º bimestre (página 7).\n\n1. ANÁLISE FINANCEIRA:\nA receita total do FUNDEB foi de ${formatBRL(totalRec)}, com despesas de 70% de ${formatBRL(c.aplicacao70)}, despesas de 30% de ${formatBRL(c.aplicacao30)} e saldo final em 31/10/2026 de ${formatBRL(c.saldoAcumulado)}. O saldo final confere com o saldo anterior acrescido das receitas e deduzido das despesas.\n\n2. PENDÊNCIA DOCUMENTAL:\nA Ata assinada da reunião de apreciação de Outubro/2026 ainda não foi anexada; portanto, não há cruzamento Contadoria × Ata nem deliberação do Conselho registrada para esta competência.\n\n3. CONCLUSÃO:\nEste texto é uma síntese técnica dos dados contábeis cadastrados e não declara aprovação pelo Conselho.`;
         } else {
           samplePareceres[m] = `PARECER TÉCNICO MENSAL Nº ${String(mNum).padStart(2, '0')}/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência Analisada: ${nomeMes} de 2026\nReferência Documental: Demonstrativo Oficial da Contadoria e ${ataMeta ? ataMeta.arquivo : 'Ata Ordinária do CACS-FUNDEB'} (Reunião de ${ataMeta ? ataMeta.dataReuniao : ''}).\n\n1. ANÁLISE FINANCEIRA E PARIDADE CONTÁBIL:\nO Conselho de Acompanhamento e Controle Social do FUNDEB (CACS-FUNDEB) de Russas - CE examinou os demonstrativos de receitas, despesas e extratos bancários (DAF Banco do Brasil) referentes a ${nomeMes}/2026. Apurou-se Receita Total de ${formatBRL(totalRec)}, despesas com profissionais da educação (70%) de ${formatBRL(c.aplicacao70)} (${pct70}% no mês), demais ações de MDE (30%) de ${formatBRL(c.aplicacao30)} e Saldo Final conciliado de ${formatBRL(c.saldoAcumulado)}, havendo 100% de paridade numérica entre os valores apresentados pelo contador Sr. Francisco Hélio Barbosa da Silva e os registrados em Ata.\n\n2. CONCLUSÃO DO PARECER:\nOpina-se pela APROVAÇÃO REGULAR das contas do FUNDEB referentes ao mês de ${nomeMes} de 2026, nos termos da Lei Federal nº 14.113/2020.`;
         }
@@ -598,6 +694,7 @@
         signedDocsRegistry: {},
         anexosOficiais: JSON.parse(JSON.stringify(OFFICIAL_PDF_ATTACHMENTS_2026)),
         siopeBimestres: JSON.parse(JSON.stringify(OFFICIAL_SIOPE_BIMESTRES_2026)),
+        siopeRelatorios: [],
         atasAnexadas: JSON.parse(JSON.stringify(OFFICIAL_ATAS_ATTACHMENTS_2026)),
         contadoria: sampleContadoria,
         atas: sampleAtas,
