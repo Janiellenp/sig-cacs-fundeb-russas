@@ -16,7 +16,7 @@
   <link id="pwa-manifest-link" rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 70'%3E%3Cpath d='M32 3L58 13V34C58 50.5 46.8 62.6 32 67C17.2 62.6 6 50.5 6 34V13L32 3Z' fill='%231453A6' stroke='%23FACC15' stroke-width='3'/%3E%3Cpath d='M11 36H53V43H11V36Z' fill='%23F97316'/%3E%3Cpath d='M11 43H53V49H11V43Z' fill='%23FACC15'/%3E%3C/svg%3E" />
 
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 </head>
 <body>
   <div class="app-container">
@@ -180,9 +180,9 @@
               <i class="fa-solid fa-file-pdf" aria-hidden="true" style="color:var(--semed-yellow);"></i>
               <span>PDF/Margens</span>
             </button>
-            <button type="button" class="ghost-light-button" onclick="openInstallPCModal()">
-              <i class="fa-solid fa-download" aria-hidden="true" style="color:var(--semed-yellow);"></i>
-              <span>Instalar no PC</span>
+            <button type="button" class="ghost-light-button" title="Abrir o link público do aplicativo" aria-label="Abrir o link do aplicativo" onclick="openPublicAppLink()">
+              <i class="fa-solid fa-link" aria-hidden="true" style="color:var(--semed-yellow);"></i>
+              <span>Link do aplicativo</span>
             </button>
             <button type="button" class="yellow-button" title="Gerar balancete e relatórios com IA" aria-label="Gerar balancete e relatórios com IA" onclick="generateBalanceteAndReportsAI()">
               <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
@@ -1290,9 +1290,9 @@
   <!-- ===================================================================== -->
   <!-- SCRIPT COMPLETO: DADOS OFICIAIS RUSSAS, MOTOR IA, GRÁFICOS E QR CODE  -->
   <!-- ===================================================================== -->
-  <script src="data.js?v=21"></script>
-<script src="app.js?v=21"></script>
-<script src="ai.js?v=21"></script>
-<script src="reports.js?v=21"></script>
+  <script src="data.js?v=22"></script>
+<script src="app.js?v=22"></script>
+<script src="ai.js?v=22"></script>
+<script src="reports.js?v=22"></script>
 </body>
 </html>

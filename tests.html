@@ -363,6 +363,11 @@
 
         const quickActions = Array.from(doc.querySelectorAll('.topbar-quick-action'));
         record('Atalhos superiores têm nomes acessíveis', quickActions.length >= 5 && quickActions.every(button => button.getAttribute('aria-label') && button.title));
+        const publicLinkButton = Array.from(doc.querySelectorAll('.topbar-actions button'))
+          .find(button => button.textContent.includes('Link do aplicativo'));
+        record('Botão superior oferece o link público do aplicativo',
+          Boolean(publicLinkButton) &&
+          publicLinkButton.getAttribute('aria-label') === 'Abrir o link do aplicativo');
         const topbarDestinations = [
           { label: 'Ir para Contadoria e SIOPE', tab: 'contadoria' },
           { label: 'Ir para Atas do CACS-FUNDEB', tab: 'atas' },

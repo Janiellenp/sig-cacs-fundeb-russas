@@ -985,6 +985,14 @@
       openModal('install-pc-modal');
     }
 
+    function openPublicAppLink() {
+      window.open(
+        'https://janiellenp.github.io/sig-cacs-fundeb-russas',
+        '_blank',
+        'noopener,noreferrer'
+      );
+    }
+
     function closeInstallPCModal() {
       closeModal('install-pc-modal');
     }
