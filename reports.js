@@ -941,7 +941,7 @@
       if (!el) return;
       const provider = localStorage.getItem(AI_PROVIDER_STORAGE) || 'local';
       const labels = {
-        gemini: 'Motor IA: Gemini 3 Flash',
+        gemini: 'Motor IA: Gemini 4 Hydrogen',
         copilot: 'Motor IA: GitHub Copilot',
         dual: 'Motores IA: Gemini + Copilot',
         local: 'Motor IA: Analítico Local'

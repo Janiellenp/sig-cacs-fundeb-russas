@@ -179,9 +179,7 @@
       atas: null
     };
 
-    function detectMonthFromTextOrFilename(filename, text) {
-      const combined = `${filename || ''} ${(text || '').slice(0, 3500)}`.toUpperCase();
-      const monthPatterns = [
+    const MONTH_PATTERNS = [
         { num: 9, rx: /\bSETEMBRO\b|\/09\/2026|\b09\.2026\b|\bSET\/2026\b/ },
         { num: 10, rx: /\bOUTUBRO\b|\/10\/2026|\b10\.2026\b|\bOUT\/2026\b/ },
         { num: 11, rx: /\bNOVEMBRO\b|\/11\/2026|\b11\.2026\b|\bNOV\/2026\b/ },
@@ -194,11 +192,20 @@
         { num: 3, rx: /\bMAR[ÇC]O\b|\/03\/2026|\b03\.2026\b/ },
         { num: 2, rx: /\bFEVEREIRO\b|\/02\/2026|\b02\.2026\b/ },
         { num: 1, rx: /\bJANEIRO\b|\/01\/2026|\b01\.2026\b/ }
-      ];
-      for (const p of monthPatterns) {
-        if (p.rx.test(combined)) return p.num;
-      }
-      return null;
+    ];
+
+    function findMonthsInText(text) {
+      const source = (text || '').toUpperCase();
+      return MONTH_PATTERNS.filter(pattern => pattern.rx.test(source)).map(pattern => pattern.num);
+    }
+
+    function detectMonthsFromFilename(filename) {
+      return findMonthsInText(filename).sort((a, b) => a - b);
+    }
+
+    function detectMonthFromTextOrFilename(filename, text) {
+      const combined = `${filename || ''} ${(text || '').slice(0, 3500)}`;
+      return findMonthsInText(combined)[0] || null;
     }
 
     async function callCopilotStructuredExtraction(targetType, rawText, fileCtx) {
@@ -207,7 +214,7 @@
 
       const instruction = targetType === 'contadoria'
         ? `Extraia o demonstrativo contábil em JSON. Campos obrigatórios: mes (1 a 12), receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70. Todos os números devem ser números decimais em reais, sem texto, pontos de milhares ou símbolos. Use 0 quando o documento não informar.`
-        : `Extraia a Ata em JSON. Campos obrigatórios: mes (1 a 12), receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70, dataReuniao (string), deliberacao (string), observacoes (string). Use números decimais em reais e 0 quando não houver valor.`;
+        : `Extraia a Ata em JSON no formato {"registros":[...]}, com um registro por mês de competência (1 a 12) cujos dados financeiros estejam discriminados. Cada registro deve conter mes, receitaFundeb, complementoVAAT, complementoVAAF, complementoVAAR, outrasReceitas, aplicacoes, saldoMes, despesasMes, saldoAcumulado, aplicacao30, aplicacao70, dataReuniao, deliberacao e observacoes. Use números decimais em reais; não misture nem repita totais consolidados em competências distintas. O mês da reunião não é o mês de competência. Não invente valores e use 0 apenas quando o documento não informar o indicador.`;
 
       try {
         const res = await fetch('https://models.inference.ai.azure.com/chat/completions', {
@@ -249,6 +256,32 @@
           callCopilotStructuredExtraction(targetType, rawText, fileCtx)
         ]);
         if (gemini && copilot) {
+          if (targetType === 'atas') {
+            const geminiRecords = Array.isArray(gemini.registros) ? gemini.registros : [gemini];
+            const copilotRecords = Array.isArray(copilot.registros) ? copilot.registros : [copilot];
+            const copilotByMonth = new Map(copilotRecords.map(record => [Number(record.mes), record]));
+            const numericFields = ['receitaFundeb','complementoVAAT','complementoVAAF','complementoVAAR','outrasReceitas','aplicacoes','saldoMes','despesasMes','saldoAcumulado','aplicacao30','aplicacao70'];
+            let conflictCount = 0;
+            const registros = geminiRecords.map(record => {
+              const copilotRecord = copilotByMonth.get(Number(record.mes));
+              if (!copilotRecord) return record;
+              const reconciledRecord = { ...record };
+              numericFields.forEach(field => {
+                const geminiValue = Number(record[field] || 0);
+                const copilotValue = Number(copilotRecord[field] || 0);
+                if (Math.abs(geminiValue - copilotValue) >= 0.01) {
+                  reconciledRecord[`_${field}_conflito`] = { gemini: geminiValue, copilot: copilotValue };
+                  conflictCount += 1;
+                }
+              });
+              return reconciledRecord;
+            });
+            return {
+              data: { registros, _conflitos: conflictCount },
+              engine: 'Duplo: Gemini + Copilot (valores conciliados)'
+            };
+          }
+
           const reconciled = { ...gemini };
           const numericFields = ['mes','receitaFundeb','complementoVAAT','complementoVAAF','complementoVAAR','outrasReceitas','aplicacoes','saldoMes','despesasMes','saldoAcumulado','aplicacao30','aplicacao70'];
           numericFields.forEach(field => {
@@ -260,12 +293,12 @@
           reconciled._conflitos = numericFields.filter(field => reconciled[`_${field}_conflito`]).length;
           return { data: reconciled, engine: 'Duplo: Gemini + Copilot (valores conciliados)' };
         }
-        if (gemini) return { data: gemini, engine: 'Gemini 3 Flash' };
+        if (gemini) return { data: gemini, engine: 'Gemini 4 Hydrogen' };
         if (copilot) return { data: copilot, engine: 'GitHub Copilot / Models' };
         return null;
       }
       const gemini = await callGeminiStructuredExtraction(targetType, rawText, fileCtx);
-      return gemini ? { data: gemini, engine: 'Gemini 3 Flash' } : null;
+      return gemini ? { data: gemini, engine: 'Gemini 4 Hydrogen' } : null;
     }
 
     function setExtractorStatus(targetType, htmlMsg) {
@@ -439,69 +472,86 @@
 10. aplicacao30: Total de Despesas FUNDEB 30% (MDE).
 11. aplicacao70: Total de Despesas FUNDEB 70% (Remuneração Profissionais da Educação).
 Retorne APENAS JSON válido conforme o schema.`
-        : `Você é o extrator oficial de Atas do CACS-FUNDEB / CMER de Russas - CE. Analise a Ata de Prestação de Contas e extraia os 11 valores financeiros deliberados (ou 0 se não mencionados), o mês de competência (1 a 12), a data da reunião e a deliberação. Retorne APENAS JSON válido.`;
+        : `Você é o extrator oficial de Atas do CACS-FUNDEB / CMER de Russas - CE. Analise o documento inteiro e retorne um objeto JSON com "registros", contendo um registro para cada mês de competência (1 a 12) que tenha valores financeiros discriminados. Extraia os 11 indicadores financeiros, a data da reunião, a deliberação e as observações. Em atas consolidadas, separe os valores de cada mês em seu próprio registro, sem somar, dividir ou repetir valores entre meses. A competência é o mês analisado, não a data da reunião (por exemplo, uma reunião em abril pode deliberar sobre janeiro e fevereiro). Não invente dados; use 0 para indicador não informado e retorne registros vazio se não houver competência financeira identificável.`;
 
-      const parts = [{ text: `${instruction}\n\nNome do arquivo: ${fileCtx?.fileName || 'texto_colado'}\n\nTexto extraído:\n${(rawText || '').slice(0, 22000)}` }];
-      if (fileCtx && fileCtx.base64Data && (fileCtx.mimeType === 'application/pdf' || fileCtx.mimeType.startsWith('image/'))) {
-        parts.push({
-          inlineData: {
-            mimeType: fileCtx.mimeType,
-            data: fileCtx.base64Data
-          }
-        });
+      const input = [{
+type: 'text',
+text: `${instruction}\n\nNome do arquivo: ${fileCtx?.fileName || 'texto_colado'}\n\nTexto extraído:\n${(rawText || '').slice(0, 22000)}`
+      }];
+      if (fileCtx?.base64Data && typeof fileCtx.mimeType === 'string') {
+if (fileCtx.mimeType === 'application/pdf') {
+  input.push({ type: 'document', data: fileCtx.base64Data, mime_type: fileCtx.mimeType });
+} else if (fileCtx.mimeType.startsWith('image/')) {
+  input.push({ type: 'image', data: fileCtx.base64Data, mime_type: fileCtx.mimeType });
+}
       }
 
-      const payload = {
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
+      const ataRecordSchema = {
+type: 'object',
+        properties: {
+  mes: { type: 'integer' },
+  receitaFundeb: { type: 'number' },
+  complementoVAAT: { type: 'number' },
+  complementoVAAF: { type: 'number' },
+  complementoVAAR: { type: 'number' },
+  outrasReceitas: { type: 'number' },
+  aplicacoes: { type: 'number' },
+  saldoMes: { type: 'number' },
+  despesasMes: { type: 'number' },
+  saldoAcumulado: { type: 'number' },
+  aplicacao30: { type: 'number' },
+  aplicacao70: { type: 'number' },
+  dataReuniao: { type: 'string' },
+  deliberacao: { type: 'string' },
+  observacoes: { type: 'string' }
+        },
+        required: ['mes', 'receitaFundeb', 'complementoVAAT', 'complementoVAAF', 'complementoVAAR', 'outrasReceitas', 'aplicacoes', 'saldoMes', 'despesasMes', 'saldoAcumulado', 'aplicacao30', 'aplicacao70']
+      };
+      const responseSchema = targetType === 'atas'
+        ? {
+    type: 'object',
             properties: {
-              mes: { type: 'INTEGER' },
-              receitaFundeb: { type: 'NUMBER' },
-              complementoVAAT: { type: 'NUMBER' },
-              complementoVAAF: { type: 'NUMBER' },
-              complementoVAAR: { type: 'NUMBER' },
-              outrasReceitas: { type: 'NUMBER' },
-              aplicacoes: { type: 'NUMBER' },
-              saldoMes: { type: 'NUMBER' },
-              despesasMes: { type: 'NUMBER' },
-              saldoAcumulado: { type: 'NUMBER' },
-              aplicacao30: { type: 'NUMBER' },
-              aplicacao70: { type: 'NUMBER' },
-              dataReuniao: { type: 'STRING' },
-              deliberacao: { type: 'STRING' },
-              observacoes: { type: 'STRING' }
+      registros: { type: 'array', items: ataRecordSchema }
             },
-            required: ['mes', 'receitaFundeb', 'complementoVAAT', 'complementoVAAF', 'complementoVAAR', 'outrasReceitas', 'aplicacoes', 'saldoMes', 'despesasMes', 'saldoAcumulado', 'aplicacao30', 'aplicacao70']
+            required: ['registros']
           }
-        }
+        : ataRecordSchema;
+
+      const payload = {
+model: 'gemini-4-hydrogen',
+input,
+store: false,
+response_format: {
+  type: 'text',
+  mime_type: 'application/json',
+  schema: responseSchema
+}
       };
 
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview'];
-      for (const model of models) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const delays = [1000, 2000, 4000];
-        for (let attempt = 0; attempt <= delays.length; attempt++) {
-          try {
-            const res = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-            if (res.ok) {
-              const result = await res.json();
-              const jsonStr = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (jsonStr) return JSON.parse(jsonStr);
-            }
-            if (res.status !== 429 && res.status < 500) break;
-          } catch (e) {
-            // Tenta o próximo modelo ou aplica backoff
-          }
-          if (attempt < delays.length) {
-            await new Promise(r => setTimeout(r, delays[attempt]));
-          }
+      const url = 'https://generativelanguage.googleapis.com/v1/interactions';
+      const delays = [1000, 2000, 4000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+try {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+      'Api-Revision': '2026-05-20'
+    },
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) {
+    const result = await res.json();
+    const jsonText = getGeminiInteractionText(result);
+    if (jsonText) return JSON.parse(jsonText);
+  }
+  if (res.status !== 429 && res.status < 500) break;
+} catch (e) {
+  // Tenta novamente em erros transitórios.
+}
+if (attempt < delays.length) {
+  await new Promise(r => setTimeout(r, delays[attempt]));
         }
       }
       return null;
@@ -624,6 +674,118 @@ Retorne APENAS JSON válido conforme o schema.`
       });
     }
 
+    function hasAtaFinancialData(record) {
+      return ['receitaFundeb','complementoVAAT','complementoVAAF','complementoVAAR','outrasReceitas','aplicacoes','saldoMes','despesasMes','saldoAcumulado','aplicacao30','aplicacao70']
+        .some(field => Number(record[field] || 0) !== 0);
+    }
+
+    function syncMultipleAtaRecords(records, fileName, extractionEngine, rawText) {
+      const monthNumbers = records.map(record => Number(record.mes)).sort((a, b) => a - b);
+      const monthNames = monthNumbers.map(month => MESES[month - 1].nome);
+
+      records.forEach(record => {
+        const month = Number(record.mes);
+        const monthName = MESES[month - 1].nome;
+        const recordPayload = {
+          receitaFundeb: Number(record.receitaFundeb || 0),
+          complementoVAAT: Number(record.complementoVAAT || 0),
+          complementoVAAF: Number(record.complementoVAAF || 0),
+          complementoVAAR: Number(record.complementoVAAR || 0),
+          outrasReceitas: Number(record.outrasReceitas || 0),
+          aplicacoes: Number(record.aplicacoes || 0),
+          saldoMes: Number(record.saldoMes || 0),
+          despesasMes: Number(record.despesasMes || 0),
+          saldoAcumulado: Number(record.saldoAcumulado || 0),
+          aplicacao30: Number(record.aplicacao30 || 0),
+          aplicacao70: Number(record.aplicacao70 || 0)
+        };
+        const totalRevenue = recordPayload.receitaFundeb + recordPayload.complementoVAAT + recordPayload.complementoVAAF +
+          recordPayload.complementoVAAR + recordPayload.outrasReceitas + recordPayload.aplicacoes;
+        const deliberacao = record.deliberacao || `Aprovada em Ata (${fileName})`;
+
+        appState.atas[month] = {
+          ...recordPayload,
+          dataReuniao: record.dataReuniao || `Sessão Ordinária — ${monthName}/2026`,
+          deliberacao,
+          observacoes: record.observacoes || `Extraída via ${extractionEngine} a partir de "${fileName}".`
+        };
+
+        const accounting = appState.contadoria[month] || recordPayload;
+        const ata = appState.atas[month];
+        const percentage70 = totalRevenue > 0
+          ? ((accounting.aplicacao70 / totalRevenue) * 100).toFixed(2).replace('.', ',')
+          : '0,00';
+        const difference = Math.abs((accounting.despesasMes || 0) - (ata.despesasMes || 0));
+        const comparison = difference > 0.05
+          ? `RESSALVA: Diferença de ${formatBRL(difference)} identificada entre Contadoria e Ata.`
+          : 'PARIDADE: 100% de conformidade numérica entre Contadoria e Ata.';
+
+        appState.pareceresMensais[month] = `PARECER TÉCNICO MENSAL Nº ${String(month).padStart(2, '0')}/2026 — CACS-FUNDEB / CMER DE RUSSAS - CE\n\nCompetência Analisada: ${monthName} de 2026\n\n1. ANÁLISE FINANCEIRA E CONFORMIDADE LEGAL (LEI Nº 14.113/2020):\nNo mês de ${monthName}/2026, o Município de Russas - CE registrou Receita Total do FUNDEB de ${formatBRL(totalRevenue)}, aplicação de ${formatBRL(accounting.aplicacao70)} (${percentage70}%) na remuneração dos profissionais da educação básica (70%), ${formatBRL(accounting.aplicacao30)} nas demais ações de MDE (30%), Despesas Totais de ${formatBRL(accounting.despesasMes)} e Saldo Acumulado conciliado de ${formatBRL(accounting.saldoAcumulado)}.\n\n2. RESULTADO DO CRUZAMENTO (CONTADORIA × ATA):\n${comparison}\n\n3. CONCLUSÃO DO PARECER:\nOpina-se pela APROVAÇÃO REGULAR da prestação de contas de ${monthName} de 2026, assinada eletronicamente pelo Administrador responsável.`;
+      });
+
+      const sameCoverage = ata => {
+        const coveredMonths = (ata.mesesCobertos || []).slice().sort((a, b) => a - b);
+        return coveredMonths.length === monthNumbers.length &&
+          coveredMonths.every((month, index) => month === monthNumbers[index]);
+      };
+      const existingIndex = appState.atasAnexadas.findIndex(ata => ata.arquivo === fileName || sameCoverage(ata));
+      const existing = existingIndex >= 0 ? appState.atasAnexadas[existingIndex] : {};
+      const divergences = records.map(record => {
+        const month = Number(record.mes);
+        const accounting = appState.contadoria[month];
+        if (!accounting) return null;
+        const difference = Math.abs((accounting.despesasMes || 0) - Number(record.despesasMes || 0));
+        return difference > 0.05
+          ? `${MESES[month - 1].nome}: diferença de ${formatBRL(difference)} entre Contadoria e Ata`
+          : null;
+      }).filter(Boolean);
+      const hasAllComparisons = records.every(record => Boolean(appState.contadoria[Number(record.mes)]));
+      const statusAuditoria = divergences.length
+        ? `DIVERGÊNCIA DETECTADA (${divergences.length})`
+        : hasAllComparisons
+          ? 'CONFORME (100% Paridade com Contadoria)'
+          : 'AGUARDANDO CONFRONTO COM CONTADORIA';
+      const deliberacoes = [...new Set([
+        ...(existing.deliberacoes || []),
+        ...records.map(record => appState.atas[Number(record.mes)].deliberacao).filter(Boolean)
+      ])];
+      const ataAttachment = {
+        ...existing,
+        id: existing.id || `ata-${monthNumbers.join('-')}-2026`,
+        mesesCobertos: monthNumbers,
+        competenciaLabel: `${monthNames.join(' e ')} / 2026`,
+        arquivo: fileName,
+        paginas: existing.paginas || 2,
+        dataReuniao: records.map(record => record.dataReuniao).find(Boolean) || existing.dataReuniao || '',
+        localReuniao: existing.localReuniao || 'Sede do CMER — Rua Dr. José Ramalho, nº 1472, Centro, Russas - CE',
+        presidenta: existing.presidenta || appState.instituicao.presidente,
+        contador: existing.contador || 'Francisco Hélio Barbosa da Silva',
+        redacao: existing.redacao || `${appState.instituicao.adminNome} (${appState.instituicao.adminCargo})`,
+        conselheirosPresentes: existing.conselheirosPresentes || [
+          'Francisca Celma Rodrigues Pereira (Presidenta)',
+          `${appState.instituicao.adminNome} (Secretário CMER)`
+        ],
+        deliberacoes,
+        statusAuditoria,
+        divergenciaDetectada: divergences.length ? divergences.join('; ') : null,
+        transcricaoResumo: (rawText || existing.transcricaoResumo || '').slice(0, 600)
+      };
+      if (existingIndex >= 0) appState.atasAnexadas[existingIndex] = ataAttachment;
+      else appState.atasAnexadas.push(ataAttachment);
+      appState.atasAnexadas.sort((a, b) => (a.mesesCobertos[0] || 0) - (b.mesesCobertos[0] || 0));
+
+      appState.balanceteIA = buildLocalBalanceteText();
+      appState.relatorioCruzadoIA = buildLocalCrossAuditText();
+      appState.parecerAnual = buildLocalAnnualParecerText();
+      saveState();
+      renderAll();
+      setFormField(['ata-mes'], String(monthNumbers[0]));
+      loadAtaIntoForm(monthNumbers[0], true);
+      setExtractorStatus('atas',
+        `<i class="fa-solid fa-circle-check" style="color:var(--success);"></i> <strong>${monthNames.join(' e ')} / 2026 (${records.length} competências)</strong> extraídas via ${extractionEngine}; 11 campos por mês salvos, integrados aos Pareceres e Relatórios A4.`);
+      showToast(`${records.length} competências de Ata preenchidas pela IA: ${monthNames.join(' e ')}.`);
+    }
+
     async function extractDataWithAI(targetType, autoSyncFromUpload = false) {
       const isCont = targetType === 'contadoria';
       const rawText = getFormField([isCont ? 'cont-raw-text' : 'ata-raw-text'], '');
@@ -635,6 +797,7 @@ Retorne APENAS JSON válido conforme o schema.`
       }
 
       const fallbackMonth = Number(getFormField([isCont ? 'cont-mes' : 'ata-mes'], '9'));
+      const expectedMonths = isCont ? [] : detectMonthsFromFilename(fileCtx?.fileName);
 
       const provider = localStorage.getItem(AI_PROVIDER_STORAGE) || 'gemini';
       const hasGemini = Boolean(localStorage.getItem(API_KEY_STORAGE));
@@ -655,15 +818,61 @@ Retorne APENAS JSON válido conforme o schema.`
 
       let extractionEngine = 'Analisador Contábil Local';
       let extractedResult = await callStructuredExtraction(targetType, rawText, fileCtx);
-      let extracted = extractedResult?.data;
       if (!extractedResult) {
+        if (!isCont && expectedMonths.length > 1) {
+          setExtractorStatus(targetType,
+            `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> A IA não retornou os registros mensais desta Ata consolidada. Nenhum dado foi alterado; verifique a chave/conexão e tente novamente.`);
+          showToast('A extração da Ata consolidada falhou; nenhum mês foi alterado.');
+          return;
+        }
         extractionEngine = 'Analisador Contábil Local';
-        extracted = parseLocal11Fields(rawText, targetType, fallbackMonth);
-      } else {
-        extractionEngine = extractedResult.engine;
+        extractedResult = { data: parseLocal11Fields(rawText, targetType, fallbackMonth), engine: extractionEngine };
       }
 
-      const mesNum = (extracted.mes >= 1 && extracted.mes <= 12) ? Number(extracted.mes) : fallbackMonth;
+      extractionEngine = extractedResult.engine;
+      const extractionData = extractedResult.data;
+      const rawRecords = !isCont && Array.isArray(extractionData?.registros)
+        ? extractionData.registros
+        : [extractionData];
+      if (!rawRecords.length || rawRecords.some(record => !record || typeof record !== 'object')) {
+        setExtractorStatus(targetType,
+          `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> A IA não identificou competências com dados financeiros. Nenhum dado foi alterado; confira o documento e tente novamente.`);
+        showToast('A IA não identificou registros mensais válidos na Ata.');
+        return;
+      }
+
+      const records = rawRecords.map(record => {
+        const month = Number(record.mes);
+        const validMonth = Number.isInteger(month) && month >= 1 && month <= 12;
+        return { ...record, mes: validMonth ? month : (rawRecords.length === 1 ? fallbackMonth : null) };
+      });
+      if (records.some(record => !record.mes)) {
+        setExtractorStatus(targetType,
+          `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> A IA retornou um registro sem competência válida. Nenhum dado foi alterado; revise o documento e tente novamente.`);
+        showToast('Não foi possível confirmar a competência de todos os registros da Ata.');
+        return;
+      }
+
+      records.sort((a, b) => a.mes - b.mes);
+      if (records.some((record, index) => index > 0 && record.mes === records[index - 1].mes)) {
+        setExtractorStatus(targetType,
+          `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> A IA retornou competências repetidas. Nenhum dado foi alterado; revise a Ata e tente novamente.`);
+        showToast('A extração retornou meses duplicados; nenhum dado foi salvo.');
+        return;
+      }
+      const extractedMonths = records.map(record => record.mes);
+      const missingExpectedMonths = expectedMonths.filter(month => !extractedMonths.includes(month));
+      if (missingExpectedMonths.length) {
+        const expectedNames = expectedMonths.map(month => MESES[month - 1].nome).join(' e ');
+        const returnedNames = records.map(record => MESES[record.mes - 1].nome).join(' e ') || 'nenhuma';
+        setExtractorStatus(targetType,
+          `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> O arquivo indica ${expectedNames}, mas a IA retornou ${returnedNames}. Nenhum dado foi alterado; confira a leitura antes de tentar novamente.`);
+        showToast('A IA não extraiu todas as competências indicadas no arquivo.');
+        return;
+      }
+
+      const extracted = records[0];
+      const mesNum = extracted.mes;
       const nomeMes = MESES[mesNum - 1].nome;
       const prefix = isCont ? 'cont' : 'ata';
 
@@ -688,9 +897,14 @@ Retorne APENAS JSON válido conforme o schema.`
 
       highlightPopulatedFormFields(prefix);
 
-      if (extracted._conflitos > 0) {
+      const conflictCount = Number(extractionData?._conflitos || 0);
+      if (conflictCount > 0) {
         setExtractorStatus(targetType,
-          `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> <strong>${extracted._conflitos} divergência(s)</strong> entre Gemini e Copilot. Valores Gemini prevalecem para conferência humana.`);
+          `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> <strong>${conflictCount} divergência(s)</strong> entre Gemini e Copilot. Valores Gemini prevalecem para conferência humana.`);
+      } else if (records.length > 1) {
+        const monthNames = records.map(record => MESES[record.mes - 1].nome).join(' e ');
+        setExtractorStatus(targetType,
+          `<i class="fa-solid fa-circle-check" style="color:var(--success);"></i> <strong>${records.length} competências (${monthNames}/2026)</strong> extraídas por ${extractionEngine}, com 11 campos por mês.`);
       } else {
         setExtractorStatus(targetType,
           `<i class="fa-solid fa-circle-check" style="color:var(--success);"></i> Dados extraídos por <strong>${extractionEngine}</strong> e convertidos em 11 campos.`);
@@ -715,6 +929,26 @@ Retorne APENAS JSON válido conforme o schema.`
         }
         const formCard = document.getElementById('cont-form-card');
         if (formCard) formCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      if (!isCont && records.length > 1) {
+        const monthNames = records.map(record => MESES[record.mes - 1].nome);
+        if (shouldAutoSync) {
+          if (records.some(record => !hasAtaFinancialData(record))) {
+            setExtractorStatus(targetType,
+              `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> A IA não encontrou valores financeiros para todas as competências (${monthNames.join(' e ')}). Nenhum mês foi salvo; revise a Ata antes de atualizar o aplicativo.`);
+            showToast('A Ata consolidada contém registros incompletos; nenhum mês foi salvo.');
+            return;
+          }
+          const fileName = fileCtx?.fileName ||
+            `ATA CACS-FUNDEB ${monthNames.join(' E ').toUpperCase()} 2026.pdf`;
+          syncMultipleAtaRecords(records, fileName, extractionEngine, rawText);
+        } else {
+          setExtractorStatus(targetType,
+            `<i class="fa-solid fa-circle-check" style="color:var(--success);"></i> ${records.length} competências identificadas (${monthNames.join(' e ')}/2026). O formulário mostra ${nomeMes}; marque "Atualizar aplicativo com os dados extraídos" para salvar todos os meses em conjunto.`);
+          showToast(`Ata consolidada lida: ${records.length} competências encontradas.`);
+        }
+        return;
       }
 
       if (shouldAutoSync && (totalRec > 0 || Number(extracted.despesasMes || 0) > 0 || Number(extracted.saldoAcumulado || 0) > 0)) {

@@ -634,27 +634,44 @@
       }
     }
 
+    function getGeminiInteractionText(interaction) {
+      if (typeof interaction?.output_text === 'string') return interaction.output_text.trim();
+      return (interaction?.steps || [])
+        .filter(step => step.type === 'model_output')
+        .flatMap(step => step.content || [])
+        .filter(content => content.type === 'text' && typeof content.text === 'string')
+        .map(content => content.text)
+        .join('\n')
+        .trim();
+    }
+
     async function callGeminiAPI(prompt, useSearch = false) {
       const apiKey = localStorage.getItem(API_KEY_STORAGE) || '';
       if (!apiKey) return null;
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const url = 'https://generativelanguage.googleapis.com/v1/interactions';
       const payload = {
-        contents: [{ role: 'user', parts: [{ text: prompt }] }]
+        model: 'gemini-4-hydrogen',
+        input: prompt,
+        store: false
       };
       if (useSearch) {
-        payload.tools = [{ google_search: {} }];
+        payload.tools = [{ type: 'google_search' }];
       }
       const delays = [1000, 2000, 4000];
       for (let attempt = 0; attempt <= delays.length; attempt++) {
         try {
           const res = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+              'Api-Revision': '2026-05-20'
+            },
             body: JSON.stringify(payload)
           });
           if (res.ok) {
             const data = await res.json();
-            const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            const txt = getGeminiInteractionText(data);
             if (txt) return txt;
           }
           if (res.status !== 429 && res.status < 500) break;
@@ -731,7 +748,7 @@
         ]);
         if (geminiResult && copilotResult) {
           return [
-            'ANÁLISE CONCILIADA — GEMINI 3 FLASH + GITHUB COPILOT',
+            'ANÁLISE CONCILIADA — GEMINI 4 HYDROGEN + GITHUB COPILOT',
             '',
             'A. RESULTADO GEMINI',
             geminiResult,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sig-cacs-fundeb-v11';
+const CACHE_NAME = 'sig-cacs-fundeb-v13';
 const APP_FILES = [
   './',
   './index.html',

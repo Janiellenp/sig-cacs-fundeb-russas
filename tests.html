@@ -76,6 +76,10 @@
       const originalState = localStorage.getItem(storageKey);
       const orientationStorageKey = 'sig_cacs_report_orientation';
       const originalOrientation = app.localStorage.getItem(orientationStorageKey);
+      const aiProviderKey = 'sig_cacs_ai_provider';
+      const geminiKey = 'sig_cacs_gemini_api_key';
+      const originalAIProvider = app.localStorage.getItem(aiProviderKey);
+      const originalGeminiKey = app.localStorage.getItem(geminiKey);
 
       try {
         record('Aplicativo inicializado', typeof app.renderAll === 'function' && typeof app.openAppAIAssistant === 'function');
@@ -145,6 +149,8 @@
         app.openApiModal();
         const modalRect = modal.querySelector('.modal-box').getBoundingClientRect();
         record('Modal de configuração cabe na viewport', modalRect.top >= 0 && modalRect.bottom <= app.innerHeight + 1);
+        record('Configurador identifica Gemini 4 Hydrogen',
+          doc.querySelector('#ai-provider-select option[value="gemini"]')?.textContent.trim() === 'Gemini 4 Hydrogen');
         app.closeApiModal();
 
         frame.style.width = '1024px';
@@ -207,6 +213,124 @@
           app.URL.revokeObjectURL = originalRevokeObjectURL;
           app.HTMLAnchorElement.prototype.click = originalAnchorClick;
         }
+
+        const extractionFixture = [
+          {
+            mes: 1, receitaFundeb: 100, complementoVAAT: 10, complementoVAAF: 5, complementoVAAR: 1,
+            outrasReceitas: 2, aplicacoes: 3, saldoMes: 80, despesasMes: 41, saldoAcumulado: 1000,
+            aplicacao30: 12, aplicacao70: 29, dataReuniao: '15/04/2026 às 14h', deliberacao: 'Janeiro aprovado', observacoes: 'Registro de janeiro'
+          },
+          {
+            mes: 2, receitaFundeb: 200, complementoVAAT: 20, complementoVAAF: 10, complementoVAAR: 2,
+            outrasReceitas: 4, aplicacoes: 6, saldoMes: 160, despesasMes: 82, saldoAcumulado: 1200,
+            aplicacao30: 24, aplicacao70: 58, dataReuniao: '15/04/2026 às 14h', deliberacao: 'Fevereiro aprovado', observacoes: 'Registro de fevereiro'
+          }
+        ];
+        app.localStorage.setItem(aiProviderKey, 'gemini');
+        app.localStorage.setItem(geminiKey, 'regression-test-key');
+        const originalFetch = app.fetch;
+        let capturedPayload = null;
+        let capturedUrl = '';
+        let capturedOptions = null;
+        try {
+          app.fetch = async (url, options) => {
+            capturedUrl = url;
+            capturedOptions = options;
+            capturedPayload = JSON.parse(options.body);
+            return {
+              ok: true,
+              json: async () => ({
+                status: 'completed',
+                steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ registros: extractionFixture }) }] }]
+              })
+            };
+          };
+          const schemaResult = await app.callGeminiStructuredExtraction(
+            'atas',
+            'Ata consolidada de janeiro e fevereiro.',
+            { fileName: 'ata.pdf', mimeType: 'application/pdf', base64Data: 'JVBERi0x' }
+          );
+          const recordsSchema = capturedPayload?.response_format?.schema?.properties?.registros;
+          record('Esquema da IA retorna uma lista de competências por Ata',
+            Array.isArray(schemaResult?.registros) && recordsSchema?.type === 'array' &&
+            capturedPayload.model === 'gemini-4-hydrogen' && capturedPayload.store === false &&
+            capturedPayload.input[0].text.includes('sem somar') &&
+            capturedPayload.input.some(item => item.type === 'document' && item.data === 'JVBERi0x') &&
+            capturedUrl === 'https://generativelanguage.googleapis.com/v1/interactions' &&
+            capturedOptions.headers['x-goog-api-key'] === 'regression-test-key' &&
+            capturedOptions.headers['Api-Revision'] === '2026-05-20');
+        } finally {
+          app.fetch = originalFetch;
+        }
+
+        try {
+          app.fetch = async (url, options) => {
+            capturedUrl = url;
+            capturedOptions = options;
+            capturedPayload = JSON.parse(options.body);
+            return {
+              ok: true,
+              json: async () => ({
+                status: 'completed',
+                steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Pesquisa concluída.' }] }]
+              })
+            };
+          };
+          const interactionText = await app.callGeminiAPI('Pesquise a legislação vigente.', true);
+          record('Gemini usa Interactions API com pesquisa e sem persistência',
+            interactionText === 'Pesquisa concluída.' && capturedPayload.model === 'gemini-4-hydrogen' &&
+            capturedPayload.store === false && capturedPayload.tools?.[0]?.type === 'google_search' &&
+            capturedUrl === 'https://generativelanguage.googleapis.com/v1/interactions' &&
+            !capturedUrl.includes('regression-test-key') &&
+            capturedOptions.headers['x-goog-api-key'] === 'regression-test-key');
+        } finally {
+          app.fetch = originalFetch;
+        }
+
+        const originalStructuredExtraction = app.callStructuredExtraction;
+        try {
+          app.callStructuredExtraction = async () => ({
+            data: { registros: extractionFixture },
+            engine: 'Teste IA'
+          });
+          doc.getElementById('ata-auto-sync').checked = true;
+          doc.getElementById('ata-raw-text').value = 'Ata consolidada com demonstrativos distintos de janeiro e fevereiro.';
+          await app.extractDataWithAI('atas', true);
+          const extractedState = JSON.parse(app.localStorage.getItem(storageKey));
+          const january = extractedState.atas[1];
+          const february = extractedState.atas[2];
+          const consolidatedCards = extractedState.atasAnexadas.filter(card =>
+            card.mesesCobertos.length === 2 && card.mesesCobertos.includes(1) && card.mesesCobertos.includes(2));
+          record('Ata consolidada preenche e salva os 11 campos de cada mês',
+            january.receitaFundeb === 100 && january.aplicacao70 === 29 &&
+            february.receitaFundeb === 200 && february.aplicacao70 === 58 &&
+            january.dataReuniao === '15/04/2026 às 14h' && february.deliberacao === 'Fevereiro aprovado');
+          record('Ata consolidada mantém um único card com as competências cobertas',
+            consolidatedCards.length === 1 && consolidatedCards[0].competenciaLabel.includes('Janeiro e Fevereiro'));
+          record('Formulário abre no primeiro mês extraído para revisão',
+            Number(doc.getElementById('ata-mes').value) === 1 &&
+            Number(doc.getElementById('ata-receita-fundeb').value) === 100);
+
+          app.callStructuredExtraction = async () => ({
+            data: {
+              registros: [{
+                mes: 12, receitaFundeb: 1200, complementoVAAT: 120, complementoVAAF: 60, complementoVAAR: 12,
+                outrasReceitas: 24, aplicacoes: 36, saldoMes: 960, despesasMes: 492, saldoAcumulado: 12000,
+                aplicacao30: 144, aplicacao70: 348, dataReuniao: '16/12/2026 às 14h',
+                deliberacao: 'Dezembro aprovado', observacoes: 'Registro de dezembro'
+              }]
+            },
+            engine: 'Teste IA'
+          });
+          doc.getElementById('ata-raw-text').value = 'Ata de prestação de contas de dezembro.';
+          await app.extractDataWithAI('atas', true);
+          const decemberState = JSON.parse(app.localStorage.getItem(storageKey));
+          record('Regra de extração aceita os meses seguintes até dezembro',
+            decemberState.atas[12].receitaFundeb === 1200 &&
+            decemberState.atas[12].deliberacao === 'Dezembro aprovado');
+        } finally {
+          app.callStructuredExtraction = originalStructuredExtraction;
+        }
         summary.textContent = 'Todos os testes de regressão passaram.';
       } catch (error) {
         summary.textContent = 'Falha nos testes: ' + error.message;
@@ -215,6 +339,10 @@
         else localStorage.setItem(storageKey, originalState);
         if (originalOrientation === null) app.localStorage.removeItem(orientationStorageKey);
         else app.localStorage.setItem(orientationStorageKey, originalOrientation);
+        if (originalAIProvider === null) app.localStorage.removeItem(aiProviderKey);
+        else app.localStorage.setItem(aiProviderKey, originalAIProvider);
+        if (originalGeminiKey === null) app.localStorage.removeItem(geminiKey);
+        else app.localStorage.setItem(geminiKey, originalGeminiKey);
         frame.src = './index.html?test-cleanup=' + Date.now();
       }
     });

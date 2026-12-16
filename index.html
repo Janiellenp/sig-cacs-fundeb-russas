@@ -611,7 +611,7 @@
                   <i class="fa-solid fa-robot" style="color:var(--russas-blue);"></i>
                   Extrator IA de Atas de Prestação de Contas
                 </h2>
-                <p class="section-subtitle">Extraia os 11 indicadores e deliberações diretamente do texto ou PDF da Ata</p>
+                <p class="section-subtitle">A IA identifica as competências de janeiro a dezembro e preenche 11 indicadores por mês, inclusive em Atas consolidadas</p>
               </div>
             </div>
 
@@ -629,17 +629,17 @@
 
             <!-- Status em tempo real do Upload & Extração IA (Atas) -->
             <div id="ata-extract-status" style="margin-bottom:10px; padding:9px 12px; border-radius:9px; background:#FFFBEB; border:1px solid #FDE68A; font-size:11.5px; color:#78350F; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
-              <span><i class="fa-solid fa-circle-info" style="color:var(--semed-orange);"></i> Pronto para receber Ata (PDF/texto) de <strong>Setembro, Outubro, Novembro e Dezembro</strong>.</span>
+              <span><i class="fa-solid fa-circle-info" style="color:var(--semed-orange);"></i> Pronto para ler Ata (PDF/texto) de <strong>qualquer competência de 2026</strong>, incluindo documentos com vários meses.</span>
               <label style="display:inline-flex; align-items:center; gap:5px; font-weight:700; cursor:pointer;">
                 <input type="checkbox" id="ata-auto-sync" checked />
                 <span>Atualizar aplicativo com os dados extraídos</span>
               </label>
             </div>
 
-            <!-- Painel Rápido de Status: Setembro, Outubro, Novembro e Dezembro (Atas) -->
+            <!-- Painel de status para competências do último quadrimestre -->
             <div id="ata-q4-pills" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
 
-            <textarea id="ata-raw-text" class="form-control" rows="7" placeholder="Suba o PDF da Ata acima ou cole aqui a transcrição da Ata do CACS-FUNDEB (Setembro, Outubro, Novembro ou Dezembro) para extração automática dos 11 campos e confronto com a Contadoria..."></textarea>
+            <textarea id="ata-raw-text" class="form-control" rows="7" placeholder="Suba o PDF da Ata ou cole a transcrição. A IA separa cada competência identificada (Janeiro a Dezembro/2026) e extrai os 11 campos financeiros por mês..."></textarea>
           </div>
 
           <div class="dashboard-card">
@@ -1069,7 +1069,7 @@
         <div class="form-group">
           <label class="form-label" for="ai-provider-select">Motor ativo</label>
           <select id="ai-provider-select" class="form-control">
-            <option value="gemini">Gemini 3 Flash</option>
+            <option value="gemini">Gemini 4 Hydrogen</option>
             <option value="copilot">GitHub Copilot / Models</option>
             <option value="dual">Duplo: Gemini + Copilot</option>
             <option value="local">Motor analítico local</option>
